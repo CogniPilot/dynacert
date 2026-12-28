@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "dynacert"
-version = "2.0.0.dev0"
+version = "0.0.2"
 description = "Kernel-checked certificates for unmodified Modelica plants under a separate verification spec"
 license = {text = "Apache-2.0"}
 requires-python = ">=3.11"

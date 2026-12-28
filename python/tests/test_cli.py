@@ -289,7 +289,7 @@ def test_usage_errors(ex):
 def test_python_dash_m(ex, tmp_path):
     r = subprocess.run([sys.executable, "-m", "dynacert", "--version"], cwd=PY,
                        capture_output=True, text=True, timeout=60)
-    assert r.returncode == 0 and r.stdout.startswith("dynacert 2.")
+    assert r.returncode == 0 and r.stdout.startswith("dynacert 0.0.2")
     r = subprocess.run([sys.executable, "-m", "dynacert", "report",
                         str(ex / SPEC), "-o", str(tmp_path / "o")], cwd=PY,
                        capture_output=True, text=True, timeout=120)
