@@ -159,14 +159,6 @@ class Builder:
             raise Q.EmitError(f"symbol {s} is not a y variable")
         return from_sympy(e, leaf)
 
-    def y_sympy_x(self, i):
-        """y_i as a sympy expression in the Problem's x symbols (checking only)."""
-        xs = self.M.xs
-        y = self.ys[i]
-        if y.kind in ("state", "coord"):
-            return sum((_rq(c) * x for c, x in zip(y.row, xs)), sp.Integer(0))
-        a = self.sqrt_arg.to_sympy(xs, self.M.ws, self.M.ps)
-        return sp.sqrt(a) - 1
 
     # ---- boxes ---------------------------------------------------------------------------------
 

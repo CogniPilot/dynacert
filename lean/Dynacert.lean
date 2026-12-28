@@ -40,3 +40,4 @@ import Dynacert.QC.Methods
 import Dynacert.QC.Atoms
 import Dynacert.QC.Init
 import Dynacert.QC.Examples
+import Dynacert.Sem

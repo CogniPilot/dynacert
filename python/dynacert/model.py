@@ -85,11 +85,6 @@ class Model:
             name = name[:name.rindex("[")]
         return by.get(name)
 
-    def component_of(self, name: str) -> str:
-        v = self.find(name)
-        if v is not None:
-            return v.component
-        return name.split(".", 1)[0] if "." in name else ""
 
     @property
     def time(self) -> sp.Symbol:

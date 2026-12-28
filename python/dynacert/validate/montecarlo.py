@@ -12,7 +12,7 @@ and simulation, never about every admissible scenario. Adapted from DynaCert 1.
 from __future__ import annotations
 
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from fractions import Fraction
 
 import numpy as np

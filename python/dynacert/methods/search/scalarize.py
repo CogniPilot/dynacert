@@ -43,7 +43,6 @@ SIMPS = ("Matrix.mulVec, Matrix.vecMul, dotProduct, Fin.sum_univ_succ, Fin.sum_u
          "Fin.coe_ofNat_eq_mod, Nat.reduceMod, Nat.reduceSub, Nat.reduceAdd, Nat.reduceMul, "
          "Nat.one_le_ofNat, Nat.reduceLeDiff, and_self, dite_true, le_refl, fin_mk_ofNat, "
          "Pi.zero_apply, Matrix.zero_apply, cross_apply")
-LEAN_IMPORT = "Dynacert.Linear.Scalar"
 
 
 class ScalarizeError(ValueError):

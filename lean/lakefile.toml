@@ -32,10 +32,3 @@ name = "Dynacert"
 [[lean_lib]]
 name = "Rumoca"
 globs = ["Rumoca.+"]
-
-# Generated per-model certificates: <repo>/certs/Certs/<Model>/{Model,Spec,Cert}.lean.
-# Not a default target: `lake build Certs` (via scripts/lean-capped.sh) rebuilds them.
-[[lean_lib]]
-name = "Certs"
-srcDir = "../certs"
-globs = ["Certs.+"]

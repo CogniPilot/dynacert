@@ -10,9 +10,9 @@ for _m in [m for m in sys.modules if m == "dynacert" or m.startswith("dynacert."
     del sys.modules[_m]
 
 
-# DynaCert 2's rumoca (docs/rumoca-dynacert-v2.md) is found through DYNACERT_RUMOCA_V2 (or
-# DYNACERT_RUMOCA, DYNACERT_TARGETS, PYTHONPATH). Without it, a test that compiles Modelica is
-# skipped with that reason instead of failing.
+# DynaCert 2's rumoca (docs/rumoca-dynacert-v2.md) is the pinned release in .rumoca/ (or
+# DYNACERT_RUMOCA_HOME, DYNACERT_RUMOCA, DYNACERT_TARGETS, PYTHONPATH). Without it, a test that
+# compiles Modelica is skipped with that reason instead of failing.
 import pytest  # noqa: E402
 
 

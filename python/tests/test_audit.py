@@ -1,9 +1,7 @@
-"""Tests for scripts/audit_cert.py (D8): DynaCert 1 certificates pass, planted escapes fail."""
+"""Tests for scripts/audit_cert.py (D8): a certificate passes, planted escapes fail."""
 from __future__ import annotations
 
 import importlib.util
-import os
-import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -12,8 +10,6 @@ import pytest
 
 REPO = Path(__file__).resolve().parents[2]
 SCRIPT = REPO / "scripts" / "audit_cert.py"
-DC1_CERTS = Path(os.environ.get("DYNACERT1_CERTS",
-                                REPO.parent / "dynacert" / "certs" / "Certs"))
 
 _spec = importlib.util.spec_from_file_location("audit_cert", SCRIPT)
 audit = importlib.util.module_from_spec(_spec)
@@ -139,13 +135,11 @@ def test_forbidden_tokens_in_model_and_spec(tmp_path, fname):
     assert any("sorry" in r for r in rules) and any("axiom" in r for r in rules)
 
 
-def test_legacy_tactic_warns_and_strict_fails(tmp_path):
+def test_search_tactic_fails(tmp_path):
     d = _write_toy(tmp_path, cert=FIXTURE_CERT.replace("(by norm_num)", "(by linarith)"))
     rep = audit.audit_file(d / "Cert.lean")
-    assert not rep.errors
-    assert any(f.rule == "legacy-tactic" for f in rep.findings)
-    assert audit.main([str(d / "Cert.lean"), "-q"]) == 0
-    assert audit.main([str(d / "Cert.lean"), "-q", "--strict"]) == 1
+    assert any(f.rule == "search-tactic" for f in rep.errors)
+    assert audit.main([str(d / "Cert.lean"), "-q"]) == 1
 
 
 def test_cli_exit_codes(tmp_path):
@@ -159,37 +153,3 @@ def test_cli_exit_codes(tmp_path):
     missing = subprocess.run([sys.executable, str(SCRIPT), str(tmp_path / "nope")],
                              capture_output=True)
     assert missing.returncode == 2
-
-
-needs_dc1 = pytest.mark.skipif(not DC1_CERTS.is_dir(),
-                               reason=f"DynaCert 1 certificates not found at {DC1_CERTS}")
-
-
-@needs_dc1
-def test_every_dynacert1_certificate_passes():
-    files = audit.iter_lean([str(DC1_CERTS)])
-    assert len(files) > 300
-    failures = [str(f) for r in map(audit.audit_file, files) for f in r.errors]
-    assert failures == []
-
-
-@needs_dc1
-@pytest.mark.parametrize("plant", ["native_decide", "sorry", "axiom", "aesop"])
-def test_planted_in_real_dynacert1_certificate(tmp_path, plant):
-    src = DC1_CERTS / "ClosedLoop"
-    dst = tmp_path / "Certs" / "ClosedLoop"
-    shutil.copytree(src, dst, ignore=shutil.ignore_patterns("*.png", "*.json", "*.py", "*.mo"))
-    cert = dst / "Cert.lean"
-    text = cert.read_text()
-    assert audit.audit_file(cert).errors == []
-    if plant == "native_decide":
-        text = text.replace("by decide +kernel", "by native_decide", 1)
-    elif plant == "sorry":
-        text = text.replace("exact_mod_cast h", "sorry", 1)
-    elif plant == "axiom":
-        text = text.replace("namespace ClosedLoop.Cert", "axiom foo : False\n\nnamespace ClosedLoop.Cert")
-    else:
-        text = text.replace("linear_combination (1 : ℝ) * e4", "aesop", 1)
-    assert text != cert.read_text()
-    cert.write_text(text)
-    assert audit.audit_file(cert).errors, plant

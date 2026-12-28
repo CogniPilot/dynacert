@@ -40,7 +40,6 @@ import shutil
 import subprocess
 import sys
 import textwrap
-import time
 from . import verdict as _verdict
 from dataclasses import dataclass, field
 from fractions import Fraction
@@ -48,17 +47,7 @@ from pathlib import Path
 
 EXIT_OK, EXIT_FAILED, EXIT_INFEASIBLE, EXIT_USAGE = 0, 1, 2, 64
 
-VERBS = ("prove", "check", "validate", "report", "plot", "maximize")
 HEAVY = ("prove", "check", "validate", "maximize")
-NO_EMITTER = "undecided: no emitter (dynacert.emit is not available yet)"
-
-
-class Unavailable(Exception):
-    """A package this verb needs is not in the tree yet (another work package)."""
-
-
-def _missing(e: ImportError, *names) -> bool:
-    return isinstance(e, ModuleNotFoundError) and e.name in names
 
 
 # ---- inputs ----------------------------------------------------------------------------------
@@ -116,14 +105,9 @@ def reader_name() -> str:
 # ---- methods and emitters --------------------------------------------------------------------
 
 def emitter():
-    """`dynacert.emit.emit(candidate, claim, model=...) -> Cert.lean text`, or None."""
-    try:
-        mod = importlib.import_module("dynacert.emit")
-    except ImportError as e:
-        if _missing(e, "dynacert.emit"):
-            return None
-        raise
-    return getattr(mod, "emit", None)
+    """`dynacert.emit.emit(candidate, claim, model=...) -> Cert.lean text`."""
+    from .emit import emit
+    return emit
 
 
 class Emitting:
@@ -143,8 +127,6 @@ class Emitting:
     def emit(self, cand, model, spec):
         if self.stub:
             return self.m.emit(cand, model, spec)
-        if self.emit_fn is None:
-            raise NotImplementedError(NO_EMITTER)
         kw = {"check": "native"} if self.check == "native" else {}
         ewb = getattr(importlib.import_module(self.emit_fn.__module__), "emit_with_bounds",
                       None) if getattr(self.emit_fn, "__module__", "") == "dynacert.emit" else None
@@ -185,15 +167,8 @@ def validators(stubs: bool):
     if stubs:
         from .record import stubs as _stubs
         return _stubs.validate, "stub"
-    try:
-        v = importlib.import_module("dynacert.validate")
-    except ImportError as e:
-        if _missing(e, "dynacert.validate"):
-            raise Unavailable("validators are not available yet (dynacert.validate)") from None
-        raise
-    if not hasattr(v, "run"):
-        raise Unavailable("dynacert.validate has no run() yet")
-    return v.run, "dynacert.validate"
+    from . import validate
+    return validate.run, "dynacert.validate"
 
 
 # ---- the output project ----------------------------------------------------------------------
@@ -354,18 +329,18 @@ AUDIT = Path(__file__).resolve().parents[2] / "scripts" / "audit_cert.py"
 
 
 def _audit(out: Path, check: str) -> tuple[bool, str]:
-    """scripts/audit_cert.py --strict (plus --allow-native for --check native) on OUT's
+    """scripts/audit_cert.py (plus --allow-native for --check native) on OUT's
     Spec.lean and certificate modules. Returns (passed, last line)."""
     from .claim import project
     if not AUDIT.is_file():
         return True, "audit_cert.py not found; not run"
     files = [out / "Spec.lean"] + [out / f"{m}.lean" for m in project.libs(out)
                                    if m.startswith("Cert")]
-    args = ["--strict"] + (["--allow-native"] if check == "native" else [])
+    args = ["--allow-native"] if check == "native" else []
     r = subprocess.run([sys.executable, str(AUDIT), *args, *map(str, files)],
                        capture_output=True, text=True)
     last = (r.stdout.strip().splitlines() or [""])[-1]
-    return r.returncode == 0, f"audit_cert.py {' '.join(args)}: {last}" + (
+    return r.returncode == 0, f"audit_cert.py{''.join(' ' + a for a in args)}: {last}" + (
         "" if r.returncode == 0 else "\n" + r.stdout[-2000:])
 
 
@@ -516,17 +491,6 @@ def _verdict_lines(rec: dict) -> list[str]:
     return out
 
 
-def _method_lines(runs) -> list[str]:
-    out = []
-    for r in runs:
-        why = f": {r.reason}" if r.reason else ""
-        if r.candidate is not None:
-            b = ", ".join(f"{k} {float(v):.4g}" for k, v in r.candidate.bounds.items())
-            why += f" [{b}]"
-        out.append(f"  {r.name}: {r.status}{why}")
-    return out
-
-
 # ---- verbs -----------------------------------------------------------------------------------
 
 def cmd_prove(a, say, inp: Inputs | None = None, extra_lines=()) -> int:
@@ -573,8 +537,6 @@ def cmd_prove(a, say, inp: Inputs | None = None, extra_lines=()) -> int:
         say("no Python model: methods skipped")
     else:
         emit_fn = emitter()
-        if emit_fn is None and not a.stubs:
-            say(NO_EMITTER)
         wrapped = [Emitting(m, cl, emit_fn, mode) for m in methods]
         say(f"{len(wrapped)} method(s), policy {a.policy}")
         runs = check.run(model, spec, wrapped, policy=a.policy,
@@ -590,15 +552,12 @@ def cmd_prove(a, say, inp: Inputs | None = None, extra_lines=()) -> int:
     if not runs:
         rec["theorem"]["note"] = ("no methods registered" if not methods else
                                   "the Python model could not be built; no method ran")
-    elif all(r.status == "not built" and NO_EMITTER in (r.reason or "") for r in runs
-             if r.candidate is not None):
-        rec["theorem"]["note"] = NO_EMITTER
     ok, built_note = finish_project(out, lib, rec, a.memory, say,
                                     not a.no_build and mode != "none", timeout,
                                     "--check none" if mode == "none" else "--no-build")
     _provenance(rec, out, inp.root, mode)
     rpath = record.write(rec, record.path_for(out))
-    report = _report(rec, out, say)
+    _report(rec, out, say)
     lines = [*extra_lines, f"check: {CHECK_LINE[mode]}", *_verdict_lines(rec),
              f"out: {out}" + ("  (report.pdf, record.json, Cert.lean)" if (out / "Cert.lean")
                               .is_file() else "  (report.pdf, record.json)")]
@@ -630,7 +589,6 @@ def _provenance(rec: dict, out: Path, root: Path, check: str = "kernel") -> None
     kept certificate, the theorem's file (OUT/Cert.lean) and the rumoca build used."""
     import re as _re
     from .claim import rumoca_env
-    from .record import hashing
     try:
         rec["versions"]["rumoca"] = rumoca_env.ensure()["version"]
     except Exception:  # noqa: BLE001
@@ -990,9 +948,6 @@ def main(argv=None) -> int:
             say(f"rumoca: {ensure()['version']}")
         return {"prove": cmd_prove, "check": cmd_prove, "validate": cmd_validate,
                 "report": cmd_report, "maximize": cmd_maximize}[a.verb](a, say)
-    except Unavailable as e:
-        print(f"dynacert: {e}", file=sys.stderr)
-        return EXIT_INFEASIBLE
     except RumocaMissing as e:
         print(f"dynacert: {e}", file=sys.stderr)
         return EXIT_INFEASIBLE

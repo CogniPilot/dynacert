@@ -714,13 +714,3 @@ def free_directions(directions, basis, tol=1e-9) -> list[int]:
             out.append(j)
     return out
 
-
-def so3_on_blocks(blocks: int) -> list:
-    """Infinitesimal generators of `SO(3)` acting as `I_blocks ⊗ Q` on `(ℝ³)^blocks`."""
-    gens = []
-    for k in range(3):
-        X = np.zeros((3, 3))
-        i, j = (k + 1) % 3, (k + 2) % 3
-        X[i, j], X[j, i] = -1.0, 1.0
-        gens.append(np.kron(np.eye(blocks), X))
-    return gens

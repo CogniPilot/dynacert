@@ -172,27 +172,6 @@ def _eliminate_smooth(residuals, der_syms, alg_syms) -> Explicit:
                     {a: sp.expand(s[a]) for a in alg_syms}, residuals)
 
 
-def linear_rows(exprs, xs, ws):
-    """`exprs = A xs + B ws` exactly, with rational `A`, `B`; raises otherwise."""
-    A, B = [], []
-    allv = list(xs) + list(ws)
-    for expr in exprs:
-        expr = sp.expand(expr)
-        coeffs = []
-        for v in allv:
-            c = sp.diff(expr, v)
-            if c.free_symbols:
-                raise ValueError(f"not linear with constant coefficients in {v}: {expr}")
-            coeffs.append(to_fraction(c))
-        rest = sp.expand(expr - sum(sp.Rational(c.numerator, c.denominator) * v
-                                    for c, v in zip(coeffs, allv)))
-        if rest != 0:
-            raise ValueError(f"remainder {rest} in {expr} (affine terms or other inputs)")
-        A.append(coeffs[:len(xs)])
-        B.append(coeffs[len(xs):])
-    return A, B
-
-
 def rat(x: Fraction):
     return sp.Rational(x.numerator, x.denominator)
 

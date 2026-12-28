@@ -3,18 +3,19 @@
 Decision 5: a spec block is recognized by the class it is an instance of, never by an
 annotation. rumoca's provenance export (`Model.provenance()`, docs/rumoca-dynacert-v2.md)
 gives one record per class-typed component instance: `class_name` (the class instantiated,
-fully qualified), `class_file`, `top_package`, `extends`, `redeclared`, `redeclare_modifiers`,
-`class_overrides`, `modified_class`, the `modifiers` written on the declaration and the
-effective `parameters`.
+fully qualified), `declared_class`, `class_file`, `extends`, `redeclared`,
+`redeclare_modifiers`, `class_overrides`, the `modifiers` written on the declaration and the
+instance's `parameters`. rumoca reports these facts only; what counts as a modified class is
+decided here.
 
 A record is a block exactly when `class_name` is one of `CLASSES` (the classes of the DynaCert
 library package `modelica/DynaCert`) and the class is used as it is (R4):
 
-* `modified_class` false: not extended, redeclared, overridden;
+* not modified: it extends nothing and is not redeclared or overridden;
 * every modifier names a parameter of the block (internals are `final`, so rumoca rejects
   modifying them already);
-* the class comes from the DynaCert library package (`top_package` DynaCert, `class_file`
-  inside the library directory).
+* the class comes from the DynaCert library package (top-level package `DynaCert`,
+  `class_file` inside the library directory).
 
 A component whose class *extends* a DynaCert block (or is a redeclared/modified one) is
 rejected with a message, never silently ignored.
@@ -72,7 +73,7 @@ def _is_block_class(name: str) -> bool:
 
 
 def _in_library(rec: dict, c) -> bool:
-    if rec.get("top_package") != "DynaCert":
+    if (rec.get("class_name") or "").split(".")[0] != "DynaCert":
         return False
     f = Path(rec.get("class_file") or "")
     if not f.is_absolute():
@@ -87,7 +88,7 @@ def _in_library(rec: dict, c) -> bool:
 def records(c) -> list[dict]:
     if c.provenance is None:
         raise _spec_error("rumoca's class provenance is not available (a rumoca binding without "
-                          "Model.provenance()); DynaCert 2 needs rumoca's dynacert-v2 build, "
+                          "Model.provenance()); DynaCert 2 needs rumoca >= 0.11.1, "
                           "see docs/rumoca-dynacert-v2.md")
     return list(c.provenance)
 
@@ -111,8 +112,8 @@ def component_classes(c) -> dict[str, str]:
         why = [k for k in ("redeclared", "redeclare_modifiers", "class_overrides") if rec.get(k)]
         if rec.get("extends"):
             why.append(f"extends {', '.join(rec['extends'])}")
-        if why or rec.get("modified_class"):
-            raise _spec_error(f"{path}: {cls} is modified ({'; '.join(why) or 'modified class'}); "
+        if why:
+            raise _spec_error(f"{path}: {cls} is modified ({'; '.join(why)}); "
                               "a spec may modify the parameters of a DynaCert block only, not "
                               "extend, redeclare or override it (R4)")
         if not _in_library(rec, c):

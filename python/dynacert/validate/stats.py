@@ -32,17 +32,6 @@ def confidence_failure(n: int, eps) -> Fraction:
     return (1 - eps) ** n
 
 
-def samples_for(eps, beta) -> int:
-    """Smallest `N` with `(1 - ε)^N ≤ β` (checked exactly)."""
-    eps, beta = _frac(eps), _frac(beta)
-    if not (0 < eps < 1 and 0 < beta < 1):
-        raise ValueError("need 0 < eps < 1 and 0 < beta < 1")
-    n = max(0, math.ceil(math.log(float(beta)) / math.log1p(-float(eps))) - 1)
-    while confidence_failure(n, eps) > beta:
-        n += 1
-    return n
-
-
 def eps_for(n: int, beta, digits: int = 4) -> Fraction:
     """A small `ε` with `(1 - ε)^N ≤ β`, rounded *up* to `digits` significant digits."""
     beta = _frac(beta)
@@ -54,14 +43,6 @@ def eps_for(n: int, beta, digits: int = 4) -> Fraction:
     while confidence_failure(n, eps) > beta:  # float rounding: nudge up until exact check holds
         eps += Fraction(1, scale)
     return min(eps, Fraction(1))
-
-
-def wilks_confidence_failure(n: int, k: int, eps) -> Fraction:
-    """P[Binomial(N, ε) ≤ k]: the probability that the (k+1)-th largest sample is *not* a
-    `(1 - ε)`-quantile bound (Wilks; exact). `k = 0` is `confidence_failure`. Not proved in
-    Lean for `k > 0`."""
-    eps = _frac(eps)
-    return sum(Fraction(math.comb(n, j)) * eps ** j * (1 - eps) ** (n - j) for j in range(k + 1))
 
 
 def clopper_pearson(k: int, n: int, beta: float = 1e-3) -> tuple[float, float]:

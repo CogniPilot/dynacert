@@ -41,7 +41,7 @@ The generated `lakefile.toml` / `lean-toolchain` pin Lean `v4.29.1` and Mathlib
 `5e932f97dd25535344f80f9dd8da3aab83df0fe6` (the dynacert / gnc_lean toolchain).
 
 ```sh
-rumoca compile Model.mo --model Model --target examples/codegen/lean_dae --output out
+rumoca compile Model.mo --model Model --target rumoca-targets/lean_dae --output out
 cd out && lake exe cache get && lake build
 # or: copy out/Rumoca/ and out/Model.lean into an existing Mathlib project
 ```
@@ -70,14 +70,13 @@ concatenation `[a, b; c, d]` (write `{{a, b}, {c, d}}`), and the function forms 
 Not modelled: `noEvent`/`smooth`/`homotopy` are erased (they do not change the mathematical
 equation); `min`/`max`/`if` are exact (non-smooth) real functions.
 
-Vendor annotations (`__Name(...)`, see `docs/user-guide/src/codegen/custom-targets.md`) are
-available to the template but not emitted; the companion `sympy_dae` target exposes them.
+Vendor annotations (`__Name(...)`) are not emitted. rumoca 0.11.1 does not pass them to
+templates, and `sympy_dae` no longer exposes them (docs/rumoca-dynacert-v2.md).
 
 ## Examples
 
 `examples/` holds models and proofs checked with the toolchain above:
 
-- `MSDError.mo` — mass-spring-damper tracking error with `__Dynacert` annotations.
 - `ClosedLoop.mo` — plant + PD controller with algebraic variables (from cp_reach).
 - `Pend.mo` + `PendEnergy.lean` — undamped, unforced pendulum: energy is constant along every
   solution (`lean PendEnergy.lean` after building `Pend.lean` as above).

@@ -4,8 +4,8 @@ A method is a plugin with three functions. `applies` and `search` are untrusted;
 produces Cert.lean, which the kernel checks against the Spec.lean generated from the spec model
 alone, so nothing a method returns can weaken the claim.
 
-Emitting Lean waits on the claim generator (research items R1, R3, R4); until then `emit` may
-raise `NotImplementedError`.
+`emit` raises `NotImplementedError` for a method with no Lean emitter yet (polyhedral,
+switched); the candidate is then recorded "not built".
 """
 
 from __future__ import annotations

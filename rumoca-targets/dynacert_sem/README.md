@@ -37,6 +37,6 @@ state derivative needs and that is not expressible is omitted with a comment, an
 Check (inside a Lean project that has `Dynacert.Sem`, e.g. DynaCert 2.0's `lean/`):
 
 ```sh
-rumoca compile Model.mo --model Model --target examples/codegen/dynacert_sem --output out
+rumoca compile Model.mo --model Model --target rumoca-targets/dynacert_sem --output out
 cd out && lean Model.lean -o Model.olean && LEAN_PATH=$LEAN_PATH:. lean Model/Sem.lean
 ```

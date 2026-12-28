@@ -1,5 +1,5 @@
 """Differential harness (benchmarks/differential/run.py): one tiny model through rumoca and
-OpenModelica, compared per variable. Skipped without omc or the rumoca binding."""
+OpenModelica, compared per variable. Skipped without omc or DynaCert 2's rumoca."""
 
 import importlib.util
 import shutil
@@ -27,7 +27,12 @@ end TinyForced;
 
 @pytest.fixture(scope="module")
 def run():
-    pytest.importorskip("rumoca")
+    sys.path.insert(0, str(ROOT / "python"))
+    from dynacert.claim import rumoca_env
+    try:
+        rumoca_env.ensure()
+    except rumoca_env.RumocaMissing as e:
+        pytest.skip(str(e))
     spec = importlib.util.spec_from_file_location("diff_run", RUN)
     mod = importlib.util.module_from_spec(spec)
     sys.modules["diff_run"] = mod

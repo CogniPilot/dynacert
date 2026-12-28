@@ -1,27 +1,25 @@
-"""DynaCert 1 (read-only, ../dynacert) as a model source and as the bound to compare with.
+"""DynaCert 2 (this checkout) as a model source and as the bound to compare with.
 
-* ``linear_model(name)``: a certified DynaCert 1 linear example (``certs/Certs/<name>/source.mo``)
-  run through DynaCert 1's rumoca export and ``pipeline.linear_problem``: the certificate
-  coordinates z, ``z' = A(theta) z + B w`` with ``|w_j| <= delta_j``, ``z(0) = x0``, and the
-  certified output rows. Uncertain parameters come back as polytope vertices; they are turned
-  into the affine form ``A0 + sum theta_i A_i`` (``spaceex.affine_from_vertices``) for SpaceEx.
-* ``lmi_bound(model, row)``: DynaCert 1's LMI search (``methods/lti``: invariant ellipsoid with
-  per-channel rates, exactly rounded, PSD witnesses in rationals) on an ARCH model. ARCH inputs
-  have a nonzero centre, so the search runs on the deviation from the equilibrium of the
-  centre input (``x_e = -A^-1 (B u_c + c)``); the output bound is ``C x_e`` plus the
-  invariant-ellipsoid bound on ``C (x - x_e)``. This is an infinite-horizon peak bound, not a
-  bound over ``[0, T]``. With uncertain A (no common equilibrium) the input box is widened to
-  one centred at 0 instead.
-
-``DYNACERT_TIMINGS=0`` keeps DynaCert 1 from writing ``../dynacert/bench/timings.jsonl``; nothing
-is written under ../dynacert.
+* ``linear_model(name)``: a converted DynaCert 1 linear example (``examples/converted/<name>``)
+  loaded the way ``dynacert prove`` loads it (``dynacert.frontend``) and turned into the linear
+  problem of the lmi method (``dynacert.methods.lmi.linear_problem``): the coordinates z,
+  ``z' = A(theta) z + B w`` with ``|w_j| <= delta_j``, ``z(0) = x0``, and the guaranteed output
+  rows. Uncertain parameters come back as polytope vertices; they are turned into the affine
+  form ``A0 + sum theta_i A_i`` (``spaceex.affine_from_vertices``) for SpaceEx. The bound
+  compared with is the lmi method's (exact, not checked by Lean here; ``dynacert prove``
+  checks it).
+* ``lmi_bound(model, row)``: the LMI search (``dynacert.methods.search.lti``: invariant
+  ellipsoid with per-channel rates, exactly rounded, PSD witnesses in rationals) on an ARCH
+  model. ARCH inputs have a nonzero centre, so the search runs on the deviation from the
+  equilibrium of the centre input (``x_e = -A^-1 (B u_c + c)``); the output bound is ``C x_e``
+  plus the invariant-ellipsoid bound on ``C (x - x_e)``. This is an infinite-horizon peak
+  bound, not a bound over ``[0, T]``. With uncertain A (no common equilibrium) the input box is
+  widened to one centred at 0 instead.
 """
 
 from __future__ import annotations
 
-import os
 import sys
-import tempfile
 import time
 from fractions import Fraction
 from pathlib import Path
@@ -30,37 +28,27 @@ import numpy as np
 
 import spaceex as sx
 
-DC1 = Path(__file__).resolve().parents[3] / "dynacert"
-OUTPUT_PICK = {"TrainCouplerForce": "F_c"}
+REPO = Path(__file__).resolve().parents[2]
+CONVERTED = REPO / "examples" / "converted"
+SPEC = {"ClosedLoop": "ClosedLoopTracking.mo"}
+OUTPUT_PICK = {"TrainCouplerForce": "plant.F_c"}
 
 
-def _dc1():
-    os.environ["DYNACERT_TIMINGS"] = "0"
-    if str(DC1 / "python") not in sys.path:
-        sys.path.insert(0, str(DC1 / "python"))
-    from dynacert import model, pipeline, spec  # noqa: F401
-    from dynacert.methods import lti
-    return pipeline, model, spec, lti
-
-
-def problem(mo: Path, name: str):
-    pipeline, model_mod, spec_mod, _ = _dc1()
-    with tempfile.TemporaryDirectory() as tmp:
-        w = Path(tmp)
-        pipeline.run_rumoca(mo, name, pipeline.DEFAULT_TARGETS / "lean_dae", w / "lean")
-        pipeline.run_rumoca(mo, name, pipeline.DEFAULT_TARGETS / "sympy_dae", w / "py")
-        m = model_mod.load(w / "py" / f"{name}.py")
-        src = (w / "lean" / f"{name}.lean").read_text()
-        sp_ = spec_mod.from_model(m)
-        return pipeline.linear_problem(m, sp_, src), sp_
+def _lti():
+    if str(REPO / "python") not in sys.path:
+        sys.path.insert(0, str(REPO / "python"))
+    from dynacert.methods.search import lti
+    return lti
 
 
 def linear_model(name: str):
-    import json
+    _lti()
+    from dynacert import frontend
+    from dynacert.methods import lmi
+    from dynacert.methods.common import view
 
-    d = DC1 / "certs" / "Certs" / name
-    side = json.loads((d / "certified.json").read_text())
-    pb, sp_ = problem(d / "source.mo", name)
+    p = frontend.load(str(CONVERTED / name / SPEC.get(name, f"{name}Guarantees.mo")))
+    pb, sp_ = lmi.linear_problem(p.model, p.spec), view(p.model, p.spec)
     f = lambda M: np.array([[float(v) for v in r] for r in M])  # noqa: E731
     B = f(pb.B)
     deltas = np.array([float(x) for x in pb.dist_bounds])
@@ -84,15 +72,16 @@ def linear_model(name: str):
                          states=[c.name for c in pb.coords],
                          inputs=list(pb.dists), outputs=[pick])
     decay = min(-max(np.linalg.eigvals(V).real) for V in verts)
-    bound = Fraction(next(o["bound"] for o in side["outputs"] if o["name"] == pick))
-    return mdl, {"output": 0, "output_name": pick, "certified": float(bound),
-                 "theorem": side["theorem"], "decay": decay}
+    cand = lmi.METHOD.search(p.model, p.spec)
+    gid = next(g.id for g in p.spec.guarantees if g.id.endswith("-" + pick.split(".")[-1]))
+    return mdl, {"output": 0, "output_name": pick, "bound": float(cand.bounds[gid]),
+                 "decay": decay}
 
 
 def lmi_bound(mdl: sx.LinearModel, row: int, n_alphas: int = 12) -> dict:
-    """DynaCert 1's LMI search on an ARCH model (see module docstring). Untrusted numeric
-    search plus DynaCert 1's exact rounding; no Lean here."""
-    _, _, _, lti = _dc1()
+    """The LMI search on an ARCH model (see module docstring). Untrusted numeric search plus
+    exact rounding; no Lean here."""
+    lti = _lti()
     t = time.perf_counter()
     verts = mdl.vertices()
     n, m = mdl.n, mdl.B.shape[1]
@@ -151,7 +140,7 @@ def float_bound(mdl: sx.LinearModel, row: int, n_alphas: int = 8) -> dict:
     no witness, not certified): shows how much of DynaCert's cost is the exact part, and how
     conservative the method is, where the exact search does not finish. Initial box handled by
     the triangle inequality: V0 <= (sqrt(c'Pc) + sum_i rho_i sqrt(g_i'Pg_i))^2."""
-    _, _, _, lti = _dc1()
+    lti = _lti()
     t = time.perf_counter()
     n, m = mdl.n, mdl.B.shape[1]
     verts = mdl.vertices()

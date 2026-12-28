@@ -30,10 +30,9 @@ model variable to a sympy expression in model symbols. Extra keywords:
 | `segments` | number of piecewise-constant segments on [0, T] (Monte Carlo 40, falsification 60) |
 | `beta` | 1 − confidence for the scenario statements (default 1e-6) |
 
-`out_dir` and `runs_dir` default to the spec's certificate directory,
-`<checkout>/certs/Certs/<spec model>/counterexamples/` and `.../runs/`, when the spec source is
-inside a DynaCert 2 checkout. Otherwise counterexamples go to a new temporary directory and no
-sample runs are written.
+Without `out_dir`, counterexamples go to a new temporary directory; without `runs_dir`, no
+sample runs are written. `dynacert prove` and `dynacert validate` pass
+`OUT/backend/counterexamples/` and `OUT/backend/runs/`.
 
 `Evidence` fields:
 

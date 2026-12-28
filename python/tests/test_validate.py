@@ -60,14 +60,6 @@ def with_spec(p, spec):
     return dataclasses.replace(p, spec=spec)
 
 
-@pytest.fixture(autouse=True)
-def _no_checkout_writes(monkeypatch, tmp_path):
-    """The converted specs live in this checkout: keep `run`'s default output directory
-    (`<checkout>/certs/Certs/<Spec>`) out of it."""
-    import dynacert.validate as v
-    monkeypatch.setattr(v, "cert_dir", lambda spec: tmp_path / "certs" / spec.model)
-
-
 def space_of(p, T=None, segments=20):
     T = T if T is not None else (float(p.spec.horizon) if p.spec.horizon else 5.0)
     return ScenarioSpace(ScalarModel(p.model), p.spec, T, Distribution(segments=segments))

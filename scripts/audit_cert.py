@@ -9,15 +9,14 @@ each one against the tables below. It is a second line of defence next to the ke
 only wires library theorems to data and never ships proof search, escapes or new axioms.
 
 Usage:
-    scripts/audit_cert.py [--strict] [--json] PATH...
+    scripts/audit_cert.py [--allow-native] [--json] [-q] PATH...
 
 PATH may be a file or a directory (searched recursively for *.lean). Inside a certificate
 directory, `Model.lean` (rumoca's transcription) and `Spec.lean` (generated from the spec model)
 get the `forbidden` checks only; every other file gets the full certificate checks.
 
 Exit status: 0 = pass, 1 = an error (forbidden construct, unknown tactic, unregistered simp lemma,
-bad shape), 2 = usage. Tactics in the LEGACY tier are reported as warnings; `--strict` makes them
-errors. docs/lean.md explains every entry.
+bad shape), 2 = usage. docs/lean.md explains every entry.
 """
 from __future__ import annotations
 
@@ -115,11 +114,11 @@ CORE_TACTICS = {
     "try", "all_goals", "any_goals", "focus", "skip", "next", "case",
 }
 
-#: LEGACY tactics: used by DynaCert 1 generated certificates, accepted with a warning. They are
-#: kernel-checked like everything else, but involve search (linarith/nlinarith: Positivstellensatz
-#: certificate search; simp/simp_all/simpa/field_simp: the global simp set; first: backtracking).
-#: DynaCert 2 emitters should not need them; `--strict` rejects them.
-LEGACY_TACTICS = {"linarith", "nlinarith", "simp_all", "simpa", "field_simp", "first",
+#: Search tactics, rejected: kernel-checked like everything else, but they search
+#: (linarith/nlinarith: Positivstellensatz certificate search; simp/simp_all/simpa/field_simp: the
+#: global simp set; first: backtracking). DynaCert 1's generated certificates used them; DynaCert
+#: 2's emitters state every step.
+SEARCH_TACTICS = {"linarith", "nlinarith", "simp_all", "simpa", "field_simp", "first",
                   "positivity"}
 
 #: `simp` lemma names that bare or `simp only` calls may use, besides names bound or declared in
@@ -641,9 +640,10 @@ def audit_tokens(path: str, src: str, profile: str,
         if t.kind != "id":
             add(t, "error", "tactic", f"unrecognised tactic step starting with `{name}`")
             continue
-        if name in LEGACY_TACTICS:
-            add(t, "warning", "legacy-tactic", f"`{name}` (search tactic; DynaCert 1 legacy)")
-        elif name not in CORE_TACTICS and not (ALLOW_NATIVE and name == "native_decide"):
+        if name in SEARCH_TACTICS:
+            add(t, "error", "search-tactic", f"`{name}` is a search tactic")
+            continue
+        if name not in CORE_TACTICS and not (ALLOW_NATIVE and name == "native_decide"):
             add(t, "error", "tactic", f"tactic `{name}` is not in the allowed list")
             continue
         nxt = toks[i + 1] if i + 1 < len(toks) else None
@@ -652,7 +652,7 @@ def audit_tokens(path: str, src: str, profile: str,
                     and toks[i + 2].text == "kernel"):
                 add(t, "error", "tactic", "`decide` must be `decide +kernel`")
         if name == "simp" and not (nxt and nxt.text == "only"):
-            add(t, "warning", "legacy-tactic", "`simp` without `only` (global simp set)")
+            add(t, "error", "search-tactic", "`simp` without `only` (global simp set)")
         if name in SIMP_CHECKED:
             # the lemma list: first `[` on this step before a newline at lower indent
             j = i + 1
@@ -697,7 +697,6 @@ def iter_lean(paths: list[str]) -> list[Path]:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("paths", nargs="+")
-    ap.add_argument("--strict", action="store_true", help="legacy tactics are errors")
     ap.add_argument("--allow-native", action="store_true",
                     help="accept the tactic native_decide in certificate files (dynacert "
                          "--check native; trusts the compiler)")
@@ -712,10 +711,6 @@ def main(argv: list[str] | None = None) -> int:
         print(f"audit_cert: no such .lean file or directory: {e}", file=sys.stderr)
         return 2
     reports = [audit_file(f) for f in files]
-    if args.strict:
-        for r in reports:
-            for f in r.findings:
-                f.severity = "error"
     n_err = sum(len(r.errors) for r in reports)
     n_warn = sum(len(r.findings) - len(r.errors) for r in reports)
     if args.json:
@@ -729,9 +724,8 @@ def main(argv: list[str] | None = None) -> int:
             for f in r.findings:
                 if f.severity == "error" or not args.quiet:
                     print(f)
-        legacy = sum(1 for r in reports for f in r.findings if f.rule == "legacy-tactic")
-        print(f"audit_cert{' (native_decide allowed)' if ALLOW_NATIVE else ''}: {len(reports)} files, {n_err} errors, {n_warn} warnings"
-              f" ({legacy} legacy-tactic uses)")
+        print(f"audit_cert{' (native_decide allowed)' if ALLOW_NATIVE else ''}: "
+              f"{len(reports)} files, {n_err} errors")
     return 1 if n_err else 0
 
 

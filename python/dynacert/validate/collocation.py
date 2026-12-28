@@ -20,11 +20,11 @@ a wrapper model with one scalar `input Real u_k` per plant input component, boun
 from __future__ import annotations
 
 from dataclasses import dataclass
-from pathlib import Path
 
 import numpy as np
 import sympy as sp
 
+from ..claim import rumoca_env
 from .sim import harness_for
 from .space import Scenario, ScenarioSpace
 
@@ -48,9 +48,9 @@ def available() -> str | None:
     if not ca.has_nlpsol("ipopt"):
         return "casadi has no IPOPT"
     try:
-        import rumoca  # noqa: F401
-    except ImportError:
-        return "rumoca Python binding not installed"
+        rumoca_env.ensure()
+    except rumoca_env.RumocaMissing as e:
+        return str(e)
     return None
 
 
@@ -66,7 +66,7 @@ class CollocationResult:
 class Collocation:
     def __init__(self, problem, space: ScenarioSpace, fwd, degree: int = 3):
         import casadi as ca
-        import rumoca
+        rumoca = rumoca_env.binding()
 
         self.ca, self.space, self.fwd = ca, space, fwd
         sm = space.sm

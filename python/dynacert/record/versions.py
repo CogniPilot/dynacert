@@ -8,9 +8,7 @@ Lean, Mathlib and gnc_lean come from the Lean project pins (`lean/lean-toolchain
 from __future__ import annotations
 
 import json
-import os
 import re
-import shutil
 import subprocess
 from pathlib import Path
 
@@ -59,11 +57,10 @@ def library(root: Path, spec_version: str = "") -> str | None:
 
 
 def rumoca() -> str | None:
-    exe = os.environ.get("DYNACERT_RUMOCA") or shutil.which("rumoca") or \
-        str(Path.home() / ".cargo" / "bin" / "rumoca")
-    if not Path(exe).is_file():
-        return None
-    return _run([exe, "--version"])
+    """The pinned rumoca's version (`dynacert.claim.rumoca_env`), or None if it is missing."""
+    from ..claim import rumoca_env
+    p = rumoca_env.paths()
+    return rumoca_env.describe(p) if p["bin"].is_file() else None
 
 
 def lean_pins(root: Path) -> dict:

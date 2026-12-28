@@ -40,10 +40,6 @@ def rat(x) -> str | None:
     return str(f.numerator) if f.denominator == 1 else f"{f.numerator}/{f.denominator}"
 
 
-def unrat(s) -> Fraction | None:
-    return None if s is None else Fraction(s)
-
-
 def _jsonable(v):
     if isinstance(v, (Fraction, float, int)) and not isinstance(v, bool):
         return rat(v)
@@ -155,8 +151,7 @@ def new(spec: sets.Spec, runs, *, root: Path, policy: str = "all", model=None,
         theorem["note"] = "several methods built; the combined theorem is not generated yet"
     else:
         theorem["note"] = ("no methods ran" if not runs else "stub methods only" if all(
-            r.stub for r in runs) else "emit and the Lean build step are not available yet; "
-            "the claim generator waits on research items R1, R3, R4")
+            r.stub for r in runs) else "no method built a theorem")
 
     theorem["check"] = check
     rec = {

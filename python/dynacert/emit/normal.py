@@ -114,9 +114,3 @@ def link(P: Problem, C, signals: list[Signal], A=None, B=None) -> Link:
     L.A, L.B = A_, B_
     return L
 
-
-def link_multipliers(L: Link):
-    """Per coordinate i, the identity to prove is `zdot_i = Σ A z + Σ B ω` with ω's definitions
-    unfolded; it is a ring identity (`ring`), so no multipliers are needed. Kept for symmetry
-    with DynaCert 1's `linear_combination` links over rumoca's equations."""
-    return [[] for _ in range(L.nz)]

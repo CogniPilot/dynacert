@@ -1,14 +1,14 @@
 # Certificate record
 
 Every `dynacert check` writes one machine-readable record per guarantee set (one spec model):
-`certs/Certs/<SpecModel>/record.json`. `dynacert validate` adds evidence to it, and
+`OUT/record.json`. `dynacert validate` adds evidence to it, and
 `dynacert report` renders it. The schema is checked in at
 `python/dynacert/record/schema.json` (JSON Schema 2020-12, id `dynacert.record/1`). Records are
 checked against it on every write: with `jsonschema` when it is installed, else with a small
 built-in validator that covers the keywords the schema uses.
 
 Code: `python/dynacert/record/` (`core.py` assembly and schema check, `check.py` the portfolio
-engine, `hashing.py` source hashes, `versions.py` version pins, `stubs.py` stand-ins).
+engine, `hashing.py` source hashes, `versions.py` version pins, `stubs.py` stand-ins for `--stubs`).
 
 ## Fields
 
@@ -16,14 +16,14 @@ engine, `hashing.py` source hashes, `versions.py` version pins, `stubs.py` stand
 |---|---|
 | `schema` | `"dynacert.record/1"` |
 | `created`, `updated` | ISO 8601 times of the check run and of the last validation |
-| `spec` | spec model, its source file (relative to the repo root), plant instance and class, horizon (`null` = every T), DynaCert library version, which reader produced the spec data (`dynacert.frontend`, `dynacert.spec.read`, or `stub`) |
+| `spec` | spec model, its source file (relative to the repo root), plant instance and class, horizon (`null` = every T), DynaCert library version, which reader produced the spec data (`dynacert.claim (rumoca provenance)`) |
 | `theorem` | fully qualified Lean name and file; `built` is true only after a Lean build succeeded; `note` says why not |
 | `assumptions` | the spec's assumption blocks as data (`kind` = the `sets` class name), with variable descriptions from the model when available. Untrusted: the claim is Spec.lean |
 | `guarantees[]` | per guarantee: `id` (requirement ID), `kind` (Bound, Upper, Lower), target, limit, tolerance, `verdict`, `margin` {lo, hi}, `kept` candidate, `built` (every method whose result built), all `candidates`, `evidence` from validation |
 | `methods[]` | every method the portfolio tried: `status` (refused, no candidate, not built, built, build failed, error, skipped), the `reason`, its bounds, theorem, search and kernel seconds, `stub` |
 | `hashes` | `plant`, `spec`: sha256 plus the classes and files hashed and the names not hashed (`external`); `spec_lean`: the generated Spec.lean |
 | `versions` | DynaCert (pyproject version + git commit), DynaCert Modelica library, rumoca, Lean, Mathlib, gnc_lean |
-| `axioms` | the audited list for the final theorem; `audited: false` until the audit script (D8) runs |
+| `axioms` | the audited list for the final theorem (`audited: false` until a Lean build prints it), the audit line (`audit`) and, for `--check native`, the extra axioms (`native`) |
 | `times` | search and kernel seconds per method |
 | `policy` | portfolio policy: `all` (default) or `first` |
 | `validation` | runs `n`, `seed`, `stub` |
@@ -78,8 +78,5 @@ spec's own (`Spec.library_version`) or `version` in `modelica/DynaCert/package.m
 
 ## What is not there yet
 
-- No method emits Lean and there is no build step: `check` accepts a `builder` hook
-  (`record.check.BuildResult`), and until it exists every candidate ends `not built` and every
-  verdict is at best undecided.
-- `axioms` stays unaudited until `scripts/audit_cert.py` (D8) writes into it.
+- `polyhedral` and `switched` have no emitter: their candidates end `not built`.
 - With several built methods there is no combined theorem yet; `theorem.note` says so.

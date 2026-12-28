@@ -1,8 +1,9 @@
 # DynaCert 2.0 work plan: who owns what
 
-Source: *DynaCert 2.0 Specification* (2026-11-09). This repo is the rewrite; the old repo
-`../dynacert` (DynaCert 1) is the reference implementation and regression oracle. Read from it,
-never write to it (except the flagship task, which adds example files there).
+Source: *DynaCert 2.0 Specification* (2026-11-09). This repo is the rewrite of DynaCert 1
+(branch `v1`). DynaCert 1 was the reference implementation and regression oracle while the
+rewrite was built; nothing here needs a DynaCert 1 checkout any more (its certified bounds are
+recorded in `python/tests/test_methods.py` and in the converted examples).
 
 ## Ownership (one agent per row; don't edit another row's paths, ask in your report instead)
 

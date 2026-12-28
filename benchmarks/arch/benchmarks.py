@@ -1,4 +1,4 @@
-"""The ARCH-COMP AFF (linear) benchmarks compared against, and selected DynaCert 1 models.
+"""The ARCH-COMP AFF (linear) benchmarks compared against, and selected DynaCert examples.
 
 Each benchmark is a :class:`Bench`: a :class:`spaceex.LinearModel` (matrices, initial box, input
 box, horizon) plus the quantity compared: the bound on one output over ``[0, T]``.
@@ -19,8 +19,8 @@ CORA's ARCH repeatability package; ``fetch.py`` downloads them and writes ``mode
   T = 50 and beyond); bound on -x1 (spec x1, x4, x7 >= -50 is checked on all three in ARCH;
   we compare x1).
 
-DynaCert 1 models (read-only from ../dynacert/certs, via DynaCert 1's linear problem), with the
-horizon chosen to cover the transient (10 / decay rate).
+Converted DynaCert 1 examples (``examples/converted``, through DynaCert 2's linear problem,
+``dynacert_lmi.linear_model``), with the horizon chosen to cover the transient (10 / decay rate).
 """
 
 from __future__ import annotations
@@ -152,19 +152,19 @@ def platoon_model() -> sx.LinearModel:
                           time_varying_params=True)
 
 
-# --- DynaCert 1 models -----------------------------------------------------------------------
+# --- DynaCert examples ----------------------------------------------------------------------
 
-DC1_MODELS = ["ClosedLoop", "TrainCouplerForce", "CartRingUncertain"]
+EXAMPLE_MODELS = ["ClosedLoop", "TrainCouplerForce", "CartRingUncertain"]
 
 
-def dc1(name: str) -> Bench:
-    import dc1 as d1
+def example(name: str) -> Bench:
+    import dynacert_lmi as dl
 
-    mdl, info = d1.linear_model(name)
+    mdl, info = dl.linear_model(name)
     s = info["decay"]
     mdl.T = float(min(200.0, round(10.0 / s, 1)))
-    return Bench(name, mdl, info["output"], "maxabs", f"DynaCert 1 certified |{info['output_name']}|"
-                 f" <= {info['certified']:.6g} (all t >= 0)",
+    return Bench(name, mdl, info["output"], "maxabs", f"DynaCert lmi |{info['output_name']}|"
+                 f" <= {info['bound']:.6g} (all t >= 0)",
                  # fixed step: CORA's 'adaptive' with a tight absolute error on a long horizon
                  # keeps shrinking the step and storing sets (ClosedLoop: 2.2 GB at T = 3, an
                  # uncapped T = 20 run reached 21 GB)
@@ -174,14 +174,14 @@ def dc1(name: str) -> Bench:
                        "taylorTerms": 4},
                  jr={"alg": "LGG09", "delta": mdl.T / 2000} if not mdl.params
                  else {"alg": "interval-matrix", "delta": mdl.T / 2000},
-                 dynacert={"certified": info["certified"], "theorem": info["theorem"]},
-                 source="DynaCert 1")
+                 dynacert={"bound": info["bound"]},
+                 source="examples/converted")
 
 
-def all_benches(include_dc1: bool = True) -> list[Bench]:
+def all_benches(include_examples: bool = True) -> list[Bench]:
     out = [building(False), building(True), iss(), heat01(), plan01()]
-    if include_dc1:
-        out += [dc1(n) for n in DC1_MODELS]
+    if include_examples:
+        out += [example(n) for n in EXAMPLE_MODELS]
     return out
 
 

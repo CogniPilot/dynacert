@@ -49,28 +49,14 @@ Results are cached per `(model, spec)` object pair, so `applies` and `search` (a
 `polyhedral`, which share the linear problem) do the symbolic work once;
 `methods.common.clear_cache()` drops it.
 
-## DynaCert 1 oracle inputs (`methods/dc1_oracle.py`)
+## Checking against DynaCert 1
 
-`dc1_oracle.from_sympy(model_sympy.py)` loads a DynaCert 1 certificate directory's saved sympy
-export (the export its certificate was searched on) and maps the DynaCert 1 spec saved in it
-(`__Dynacert` annotation data in the export, read by `search.spec1.from_model`; no rumoca
-compile) to `sets` classes. It feeds the oracle comparison, `tests/test_methods.py` and
-`emit/handbuilt.py`. DynaCert 1 annotated `.mo` sources are no longer compiled.
-
-| annotation | `sets` |
-|---|---|
-| `disturbance(bound = b)` | `PeakBounded` (array: one target per component) |
-| `disturbance(bound = b, norm = "2")` | `BallBounded` |
-| `uncertain(min, max)` | `Interval` per component, nominal = the parameter's value |
-| `initialSet(min, max)` | `Box`, nominal = start values |
-| `reference(derivative = ..., start = ...)` | one `Reference` chain `r, r', ...`, `order` = chain length - 1 |
-| `certify` | `Bound`, `id` = variable (component) name, `limit = +inf` placeholder |
-| model `horizon` | `Spec.horizon` |
-| model `method` | dropped (the portfolio decides) |
-
-`Spec.plant` is "" (the DynaCert 1 model is the plant). Coverage: on all 67 DynaCert 1
-certificate directories with a sympy export, `spec1.from_spec(dc1_oracle.to_spec(...))` reproduces
-DynaCert 1's own (scalarized) spec exactly.
+The search code is DynaCert 1's, and `python/tests/test_methods.py` keeps it there: it loads
+converted examples (`examples/converted/<Model>`, through `dynacert.frontend` as `dynacert prove`
+does) and requires the exact rationals DynaCert 1 certified, recorded in the test, for `lmi`
+(ClosedLoop, CartRingUncertain with its symmetry reduction), `polyhedral` (ClosedLoop),
+`switched` (AsymmetricDamper) and `sector` (InvertedPendulumHold). No DynaCert 1 checkout is
+needed. The full comparison over every DynaCert 1 certificate is below (run once, 2026-11).
 
 ## Automatic coordinate closure (lmi, polyhedral, switched)
 
@@ -86,7 +72,7 @@ vector outside the span (exact echelon basis) becomes a coordinate named `der(y)
 state is added. Refusals say why, e.g. "y's derivatives depend on the free reference input
 a_ref (the top of its chain; nothing bounds it, so it must cancel)". Added coordinates carry no
 guarantee; bounds are reported for the guarantees only. Seed forms come first and unchanged, so
-a frame DynaCert 1 accepted is untouched (oracle run below: still all exact).
+a frame DynaCert 1 accepted is untouched (comparison below: still all exact).
 
 `examples/ClosedLoop/ClosedLoopTracking.mo` (one guarantee, `e = plant.x - ref.y[1]`, c in
 [0.1, 0.3], x0 box, |d| <= 1): frame (e.u, der(e.u)), polytopic over 2 vertices,
@@ -103,26 +89,24 @@ lmi bound |e.u| <= 1349/1445 ~ 0.934 (limit 1.0). polyhedral refuses (uncertain 
   search. A failed search is `search() -> None`.
 - `compose` skips DynaCert 1's per-member central SDP that was computed only for its sidecar
   statistics.
-- Not ported: `layered` (cost 12 in DynaCert 1), `lie`, `funnel` and the Lean emitters.
+- Not ported: `layered` (cost 12 in DynaCert 1), `lie` and `funnel`. Lean emitters exist for
+  `lmi`, `sector` and `compose` (`dynacert.emit`), not yet for `polyhedral` and `switched`.
 
-## Oracle comparison
+## Comparison with DynaCert 1 (2026-11-11)
 
-`python/dynacert/methods/oracle_compare.py` runs, for every DynaCert 1 certificate of a ported
-method (`../dynacert/certs/Certs/*/certificates.json`), the ported method on the
-`(Model, Spec)` of that certificate's `model_sympy.py` (`dc1_oracle.from_sympy`), and compares
-bounds per output (a certificate without a sympy export is reported as a load error):
+For every DynaCert 1 certificate of a ported method (`../dynacert/certs/Certs/*/certificates.json`),
+the ported method was run on the model and spec saved with that certificate (its
+`model_sympy.py` export), and the bounds were compared per output. The tool that did this
+(`methods/oracle_compare.py`, reading DynaCert 1 exports through `methods/dc1_oracle.py`) was
+removed in 2026-12 so that nothing depends on a DynaCert 1 checkout; it is in git history.
+`tests/test_methods.py` (above) keeps a subset as a regression check.
 
-    PYTHONPATH=python /usr/bin/python3 -m dynacert.methods.oracle_compare --markdown
-
-Result (2026-11-11, DYNACERT_WORKERS=2, inputs from each certificate's model_sympy.py):
-**74 comparisons over 66 models, all exact** (same rationals as DynaCert 1;
-no rounding differences, no refusals). Nothing was skipped: the slowest is Quadrotor3D compose
+Result (DYNACERT_WORKERS=2): **74 comparisons over 66 models, all exact** (same rationals as
+DynaCert 1; no rounding differences, no refusals). The slowest was Quadrotor3D compose
 (~140 s, joint ADMM + exact rounding). Not compared: certificates of unported methods
 (layered: ThreeZoneRadiant, TwinDriveShaft, TwoMassLayered; lie: GeoServicerTracking,
 SpacecraftTracking; funnel: RobotArmSwingFunnel, PendulumPID) and directories without a
 certificates.json (ClosedLoopUncertain, QuadrotorTracking, the full-stack quadrotor).
-(A former `--export` mode recompiled DynaCert 1's annotated `source.mo` with rumoca; it was
-removed with the annotation readers, 2026-12.)
 
 | model | method | old bound | new bound | match? | search time (s) |
 |---|---|---|---|---|---|

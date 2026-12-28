@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Differential testing of rumoca against OpenModelica (spec: transcription evidence item 2).
 
-Every model is simulated by rumoca (Python binding, its native solver) and by OpenModelica
+Every model is simulated by rumoca (DynaCert 2's pinned Python binding,
+`dynacert.claim.rumoca_env`, its native solver) and by OpenModelica
 (`omc`, DASSL), on the same horizon with tight tolerances, through the same generated wrapper:
 
     model DiffWrap_<M>
@@ -20,7 +21,7 @@ A model is flagged when its worst `rel` exceeds the threshold. A tool failure (c
 initialization, solver, timeout) is recorded with the tool and its message.
 
 Usage:
-    /usr/bin/python3 benchmarks/differential/run.py                    # all DynaCert 1 examples
+    /usr/bin/python3 benchmarks/differential/run.py                    # every plant in examples/
     /usr/bin/python3 benchmarks/differential/run.py --only ClosedLoop PendulumPD -j 2
     /usr/bin/python3 benchmarks/differential/run.py --file my.mo --model My --out /tmp/d
 
@@ -46,9 +47,11 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-DEV = Path("/home/micah/Research/development")
-EXAMPLES = Path(os.environ.get("DYNACERT1_EXAMPLES", DEV / "dynacert" / "examples"))
-LIEGROUPS = Path(os.environ.get("DYNACERT_LIEGROUPS", DEV / "modelica_models" / "LieGroups"))
+ROOT = HERE.parents[1]
+EXAMPLES = Path(os.environ.get("DYNACERT_EXAMPLES", ROOT / "examples"))
+# CogniPilot modelica_models next to this checkout (QuadrotorFullStack uses LieGroups)
+LIEGROUPS = Path(os.environ.get("DYNACERT_LIEGROUPS",
+                                ROOT.parent / "modelica_models" / "LieGroups"))
 
 RTOL, ATOL = 1e-8, 1e-10
 NPOINTS = 501            # common grid, inclusive of both ends
@@ -82,17 +85,28 @@ def horizon(text: str) -> float:
     m = re.search(r"StopTime\s*=\s*([0-9.eE+-]+)", text)
     if m:
         return float(m.group(1))
-    m = re.search(r"__Dynacert\(\s*horizon\s*=\s*([0-9.eE+-]+)", text)
-    return float(m.group(1)) if m else DEFAULT_T
+    return DEFAULT_T
+
+
+def _rumoca():
+    """DynaCert 2's pinned rumoca binding (never another installed one)."""
+    if str(ROOT / "python") not in sys.path:
+        sys.path.insert(0, str(ROOT / "python"))
+    from dynacert.claim import rumoca_env
+    return rumoca_env.binding()
 
 
 def discover(root: Path = EXAMPLES) -> list[Case]:
-    """Every self-contained model in DynaCert 1's examples: the class named after the file, or
-    the listed classes of a package file."""
-    cases = []
+    """Every self-contained plant under `root`: the class named after the file, or the listed
+    classes of a package file. Spec models (they use the DynaCert library) are skipped; a
+    plant that appears in several directories (converted examples) is run once."""
+    cases, seen = [], set()
     for f in sorted(root.rglob("*.mo")):
         text = f.read_text()
         stem = f.stem
+        if "DynaCert." in text or text in seen:
+            continue
+        seen.add(text)
         roots = [str(LIEGROUPS)] if "LieGroups." in text else []
         T = horizon(text)
         if stem in PACKAGE_MODELS:
@@ -102,7 +116,8 @@ def discover(root: Path = EXAMPLES) -> list[Case]:
             cases.append(Case(stem, str(f), stem, roots, T))
         else:
             print(f"skip {f}: no class named {stem}", file=sys.stderr)
-    return cases
+    ids = set()
+    return [c for c in cases if not (c.id in ids or ids.add(c.id))]
 
 
 # --- wrapper -----------------------------------------------------------------------------------
@@ -150,7 +165,7 @@ def prepare(case: Case, work: Path) -> tuple[str, str, dict]:
     """The wrapper for `case`: inputs from rumoca's view of the bare model, or (when rumoca
     cannot load it) from the `input` declarations in the source text."""
     try:
-        import rumoca
+        rumoca = _rumoca()
         m = rumoca.Session(roots=[case.file, *case.roots]).load(case.file, model=case.model)
         inputs = [(v, list(m.inputs[v].dims or [])) for v in m.inputs.names]
     except Exception:
@@ -165,9 +180,9 @@ def prepare(case: Case, work: Path) -> tuple[str, str, dict]:
 
 def run_rumoca(case: Case, work: Path, cls: str, src: str, T: float, tol: float = RTOL) -> dict:
     import numpy as np
-    import rumoca
+    rumoca = _rumoca()
 
-    # The wrapper goes in one file with the model's source: rumoca 0.10.3 does not resolve
+    # The wrapper goes in one file with the model's source: rumoca 0.10.3 did not resolve
     # library functions (LieGroups) called by a class in a second root file
     # (benchmarks/coverage/repros/LibFnFromSecondFile).
     rdir = work / f"rumoca_{tol:g}"
@@ -444,7 +459,7 @@ def main(argv=None):
             print(f"{r['case']['id']:40s} {r['status']:10s} {w.get('variable', ''):28s} "
                   f"rel {fmt(w.get('rel'))}  ({r['seconds']:.0f} s)", flush=True)
             results.append(r)
-    import rumoca
+    rumoca = _rumoca()
     omc = subprocess.run(["omc", "--version"], capture_output=True, text=True).stdout.strip()
     meta = {"date": time.strftime("%Y-%m-%d"), "rumoca": rumoca.version(), "omc": omc,
             "rtol": RTOL, "atol": ATOL, "points": NPOINTS, "floor": FLOOR,

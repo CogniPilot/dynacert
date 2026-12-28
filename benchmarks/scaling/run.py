@@ -1,20 +1,23 @@
 #!/usr/bin/env python3
 """Kernel-check scaling benchmark (spec: Kernel-check scaling; evaluation question Q3).
 
-For each member of the synthetic family (``family.py``) this times, with DynaCert 1's code:
+For each member of the synthetic family (``family.py``, plant plus ``DynaCert`` spec) this
+times, with DynaCert 2 (this checkout) as ``dynacert prove`` runs it:
 
-* export: rumoca's lean-dae and sympy-dae targets (DynaCert 1's pinned binary);
-* search: DynaCert 1's LMI search (``pipeline.lti_search``: SDP plus exact rounding and the
+* export: ``dynacert.frontend.load`` (the pinned rumoca: compile, provenance, sympy_dae) and
+  ``dynacert.claim.build`` (the claim's ``Problem``);
+* search: the lmi method (``dynacert.methods.lmi.LMI``: SDP plus exact rounding and the
   rational LDLᵀ PSD witnesses), with and without symmetry reduction;
-* emit: ``emit_lti.emit_spec`` and ``emit_cert``;
-* kernel: ``lean`` on the generated ``Cert.lean`` (elaboration plus kernel check, the
-  ``decide +kernel`` side conditions dominate), with peak RSS from ``/usr/bin/time -v``.
+* emit: ``dynacert.emit`` (Spec plus Cert as one Lean file). The lmi emitter does not emit
+  polytopic certificates yet, so the ring cases (uncertain frictions) stop after the search
+  (status ``search-only``);
+* kernel: ``lean`` on that file against DynaCert 2's built Lean library (``lean/``):
+  elaboration plus kernel check, the ``decide +kernel`` side conditions dominate, with peak RSS
+  from ``/usr/bin/time -v``.
 
-DynaCert 1 is used read-only: its Python package is imported from ``../dynacert/python``
-(timing records disabled), its ``.lake`` oleans are put on ``LEAN_PATH``, and the model's own
-modules are compiled into ``work/`` (gitignored). Every Lean call goes through
-``scripts/lean-capped.sh`` (global lock, 8 GB cap). Lock waits are excluded from the times
-(``/usr/bin/time`` runs inside the lock).
+Every Lean call goes through ``scripts/lean-capped.sh`` (global lock, 8 GB cap). Lock waits are
+excluded from the times (``/usr/bin/time`` runs inside the lock). Generated files go into
+``work/`` (gitignored).
 
     /usr/bin/python3 benchmarks/scaling/run.py            # run all pending cases
     /usr/bin/python3 benchmarks/scaling/run.py --plot     # only redraw scaling.png/pdf
@@ -39,15 +42,15 @@ from fractions import Fraction
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parents[1]                      # dynacert2
-DC1 = ROOT.parent / "dynacert"              # DynaCert 1 (read-only)
+ROOT = HERE.parents[1]                      # this checkout
+LEAN = ROOT / "lean"                        # DynaCert 2's Lean library (built)
 WORK = HERE / "work"
 RESULTS = HERE / "results.json"
 CAPPED = ROOT / "scripts" / "lean-capped.sh"
 MEM = "8G"
 KERNEL_LIMIT_S = 600          # the scaling limit: a kernel check longer than this
 SEARCH_LIMIT_S = 3600
-# DynaCert 1's lakefile leanOptions (lake passes these to every module it builds)
+# lean/lakefile.toml's leanOptions (lake passes these to every module it builds)
 LEAN_OPTS = ["-Dpp.unicode.fun=true", "-DrelaxedAutoImplicit=false",
              "-Dweak.linter.mathlibStandardSet=true", "-Dweak.linter.style.header=false",
              "-DmaxSynthPendingDepth=3"]
@@ -74,28 +77,15 @@ def _model(spec):
     return family.ring(spec[1], spec[2])
 
 
-# --- DynaCert 1 ----------------------------------------------------------------------------------
+# --- DynaCert 2 ----------------------------------------------------------------------------------
 
-def _dc1():
-    os.environ["DYNACERT_TIMINGS"] = "0"      # never append to ../dynacert/bench/timings.jsonl
-    if str(DC1 / "python") not in sys.path:
-        sys.path.insert(0, str(DC1 / "python"))
-    from dynacert import emit_lti, model, pipeline, spec  # noqa: F401
-    return pipeline, model, spec, emit_lti
-
-
-def export(mo: Path, name: str, out: Path):
-    """rumoca lean-dae + sympy-dae (DynaCert 1's `pipeline.export` without `sync_rumoca`, which
-    may add files to ../dynacert/Rumoca; here the prelude is only compared)."""
-    pipeline, *_ = _dc1()
-    lean_out, py_out = out / "lean", out / "py"
-    pipeline.run_rumoca(mo, name, pipeline.DEFAULT_TARGETS / "lean_dae", lean_out)
-    pipeline.run_rumoca(mo, name, pipeline.DEFAULT_TARGETS / "sympy_dae", py_out)
-    if (lean_out / "Rumoca/Prelude.lean").read_text() != (DC1 / "Rumoca/Prelude.lean").read_text():
-        raise RuntimeError("rumoca prelude differs from DynaCert 1's")
-    if (lean_out / "Rumoca" / "Fn").exists():
-        raise RuntimeError("model uses Modelica functions (not expected in the family)")
-    return lean_out / f"{name}.lean", py_out / f"{name}.py"
+def _dc2():
+    if str(ROOT / "python") not in sys.path:
+        sys.path.insert(0, str(ROOT / "python"))
+    from dynacert import claim, emit, frontend
+    from dynacert.emit import project
+    from dynacert.methods import lmi
+    return frontend, claim, lmi, emit, project
 
 
 def _bits(fr) -> int:
@@ -121,16 +111,15 @@ def witness_stats(cert) -> dict:
             maxbits = max(maxbits, _bits(v))
     pbits = max(_bits(v) for r in cert.P for v in r)
     return {"witness_den_digits_max": int(maxbits * 0.30103) + 1,
-            "dc1_emit_would_fail": maxbits * 0.30103 > 4300,   # Python's int->str limit
+            "int_str_limit_exceeded": maxbits * 0.30103 > 4300,   # Python's int->str limit
             "witnesses": len(ws), "witness_nnz": nnz, "witness_den_bits_max": maxbits,
             "witness_den_bits_mean": round(tot / nnz, 1) if nnz else 0, "P_den_bits_max": pbits}
 
 
 def search_case(name: str, spec, symmetry: bool) -> dict:
-    """Generate, export, search, emit; writes work/<name>/src/Certs/<ns>/*.lean."""
-    pipeline, model_mod, spec_mod, emit_lti = _dc1()
-    # witness denominators pass Python's 4300-digit int->str limit from n ~ 24 (DynaCert 1's
-    # emitter then fails with ValueError); lifted here to measure beyond it
+    """Generate, load, search, emit; writes work/<name>/Cert.lean (Spec and Cert in one file)."""
+    frontend, claim_mod, lmi, emit, project = _dc2()
+    # witness denominators pass Python's 4300-digit int->str limit from n ~ 24; lifted here
     sys.set_int_max_str_digits(0)
     d = WORK / name
     if d.exists():
@@ -139,23 +128,22 @@ def search_case(name: str, spec, symmetry: bool) -> dict:
     mo = family.write(d, (mname, src))
     rec = {"case": name, "model": mname, "family": spec[0], "symmetry": symmetry}
     t = time.perf_counter()
-    lean_file, py_file = export(mo, mname, d / "export")
+    p = frontend.load(str(mo))
     rec["export_s"] = time.perf_counter() - t
-    m = model_mod.load(py_file)
-    lean_src = lean_file.read_text()
-    sp_ = spec_mod.from_model(m)
     t = time.perf_counter()
-    pb = pipeline.linear_problem(m, sp_, lean_src)
+    cl = claim_mod.build(str(mo))
+    pb = lmi.linear_problem(p.model, p.spec)
     rec["problem_s"] = time.perf_counter() - t
     rec["n"] = len(pb.coords)
     rec["m"] = len(pb.dists)
     rec["vertices"] = 1 if pb.vertices is None else len(pb.vertices)
     t = time.perf_counter()
-    cert = pipeline.lti_search(pb, symmetry=symmetry)
+    cand = lmi.LMI(symmetry=symmetry).search(p.model, p.spec)
     rec["search_s"] = time.perf_counter() - t
-    if cert is None:
+    if cand is None:
         rec["status"] = "search-failed"
         return rec
+    cert = cand.data["certificate"]
     red = getattr(cert, "reduction", None)
     rec["reduced"] = red is not None
     if red is not None:
@@ -164,16 +152,16 @@ def search_case(name: str, spec, symmetry: bool) -> dict:
     rec["bounds"] = [float(b.bound) for b in cert.boxes]
     rec.update(witness_stats(cert))
     t = time.perf_counter()
-    spec_txt = emit_lti.emit_spec(pb)
-    cert_txt = emit_lti.emit_cert(pb, cert)
+    try:
+        cert_txt = emit.emit(cand, cl.problem, p.model)
+    except emit.EmitError as e:
+        rec["status"] = "search-only"
+        rec["emit_error"] = str(e)
+        return rec
     rec["emit_s"] = time.perf_counter() - t
-    out = d / "src" / "Certs" / m.ns
-    out.mkdir(parents=True, exist_ok=True)
-    (out / "Model.lean").write_text(lean_src)
-    (out / "Spec.lean").write_text(spec_txt)
-    (out / "Cert.lean").write_text(cert_txt)
-    rec["ns"] = m.ns
-    rec["cert_bytes"] = len(cert_txt.encode())
+    text = project.single_file(project.spec_lean(cl.problem), cert_txt)
+    (d / "Cert.lean").write_text(text)
+    rec["cert_bytes"] = len(text.encode())
     rec["status"] = "searched"
     return rec
 
@@ -184,7 +172,7 @@ _LEAN_ENV: dict | None = None
 
 
 def lean_env() -> dict:
-    """LEAN_PATH and the lean binary of DynaCert 1's lake project (read via `lake env`)."""
+    """LEAN_PATH and the lean binary of DynaCert 2's lake project (read via `lake env`)."""
     global _LEAN_ENV
     if _LEAN_ENV is None:
         cache = WORK / "lean_env.json"
@@ -193,7 +181,7 @@ def lean_env() -> dict:
         else:
             r = subprocess.run([str(CAPPED), "-m", "2G", "lake", "env", "sh", "-c",
                                 'printf "%s\\n%s\\n" "$LEAN_PATH" "$(command -v lean)"'],
-                               cwd=DC1, capture_output=True, text=True, check=True)
+                               cwd=LEAN, capture_output=True, text=True, check=True)
             lp, lean = r.stdout.strip().splitlines()[-2:]
             _LEAN_ENV = {"LEAN_PATH": lp, "lean": lean}
             WORK.mkdir(parents=True, exist_ok=True)
@@ -216,16 +204,13 @@ def _wall(s: str) -> float:
     return v
 
 
-def lean_compile(src_root: Path, mod_file: Path, olean_root: Path, timeout_s: int,
-                 profile: bool = False, extra: list | None = None) -> dict:
-    """`lean -o` one module under the cap; returns wall s, peak RSS, exit status."""
+def lean_compile(mod_file: Path, timeout_s: int, profile: bool = False,
+                 extra: list | None = None) -> dict:
+    """`lean` on one file under the cap; returns wall s, peak RSS, exit status."""
     env_ = lean_env()
-    rel = mod_file.relative_to(src_root).with_suffix(".olean")
-    olean = olean_root / rel
-    olean.parent.mkdir(parents=True, exist_ok=True)
-    env = dict(os.environ, LEAN_PATH=f"{olean_root}:{env_['LEAN_PATH']}")
+    env = dict(os.environ, LEAN_PATH=env_["LEAN_PATH"])
     cmd = [str(CAPPED), "-m", MEM, "timeout", str(timeout_s), "/usr/bin/time", "-v",
-           env_["lean"], "-R", str(src_root), "-o", str(olean), *LEAN_OPTS]
+           env_["lean"], *LEAN_OPTS]
     if profile:
         cmd += ["-Dprofiler=true", "-Dprofiler.threshold=1000"]
     cmd += extra or []
@@ -265,35 +250,14 @@ def _profile(out: str) -> dict:
 
 def kernel_case(rec: dict) -> dict:
     d = WORK / rec["case"]
-    src_root = d / "src"
-    olean_root = d / "olean"
-    mod_dir = src_root / "Certs" / rec["ns"]
-    pre = {}
-    for mod in ("Model", "Spec"):
-        r = lean_compile(src_root, mod_dir / f"{mod}.lean", olean_root, 1800)
-        pre[mod] = r
-        if r["rc"] != 0:
-            rec["status"] = f"{mod.lower()}-failed"
-            rec["lean_" + mod.lower()] = r
-            return rec
-    rec["model_spec_s"] = sum(p.get("wall_s", p["outer_s"]) for p in pre.values())
-    r = lean_compile(src_root, mod_dir / "Cert.lean", olean_root, KERNEL_LIMIT_S + 60,
-                     profile=True)
-    if r["rc"] != 0 and "maximum number of heartbeats" in r.get("error", ""):
-        # DynaCert 1's Cert.lean runs with the default maxHeartbeats (200000); from n = 24 the
-        # elaboration of the link lemma `f_apply` (simp over the dense A) exceeds it. Record
-        # that, and measure on with the heartbeat limit off (the wall-clock limit still holds).
-        rec["dc1_heartbeat_limit"] = {"kernel_s": r.get("wall_s"), "error": r["error"][:500]}
-        r = lean_compile(src_root, mod_dir / "Cert.lean", olean_root, KERNEL_LIMIT_S + 60,
-                         profile=True, extra=["-DmaxHeartbeats=0"])
-        rec["max_heartbeats_off"] = True
+    r = lean_compile(d / "Cert.lean", KERNEL_LIMIT_S + 60, profile=True)
     # baseline: the same imports and nothing else (import time and the RSS of the loaded
     # environment, mostly Mathlib's mmapped oleans)
-    imports = [ln for ln in (mod_dir / "Cert.lean").read_text().splitlines()
+    imports = [ln for ln in (d / "Cert.lean").read_text().splitlines()
                if ln.startswith("import ")]
-    base = mod_dir / "Baseline.lean"
+    base = d / "Baseline.lean"
     base.write_text("\n".join(imports) + "\n")
-    b = lean_compile(src_root, base, olean_root, 600)
+    b = lean_compile(base, 600)
     rec["baseline_s"] = b.get("wall_s")
     rec["baseline_rss_mb"] = b.get("peak_rss_mb")
     rec["kernel_s"] = r.get("wall_s", r["outer_s"])
@@ -309,8 +273,6 @@ def kernel_case(rec: dict) -> dict:
     else:
         rec["status"] = "lean-error"
         rec["lean_error"] = r.get("error", "")[:2000]
-    # free disk: oleans of big certs are large
-    shutil.rmtree(olean_root, ignore_errors=True)
     return rec
 
 
@@ -324,7 +286,7 @@ def load_results() -> dict:
 
 def save_results(res: dict):
     meta = {"kernel_limit_s": KERNEL_LIMIT_S, "memory_cap": MEM,
-            "dynacert1_commit": subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=DC1,
+            "dynacert_commit": subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT,
                                                capture_output=True, text=True).stdout.strip(),
             "machine": os.uname().nodename}
     RESULTS.write_text(json.dumps({"meta": meta, "cases": list(res.values())}, indent=1))
@@ -363,7 +325,7 @@ def main(argv=None):
                 continue
             for name, spec, sym in cases:
                 if name in res and name not in a.redo and res[name]["status"] not in (
-                        "search-error", "lean-error", "model-failed", "spec-failed"):
+                        "search-error", "lean-error"):
                     st = res[name]["status"]
                     print(f"[{sweep}] {name}: cached ({st})", flush=True)
                     if st.startswith("limit") or st == "over-time":
@@ -381,7 +343,7 @@ def main(argv=None):
                 save_results(res)
                 print(f"[{sweep}] {name}: {rec['status']} kernel {rec.get('kernel_s')} s "
                       f"rss {rec.get('kernel_peak_rss_mb')} MB", flush=True)
-                if rec["status"] not in ("ok",):
+                if rec["status"] not in ("ok", "search-only"):
                     break   # scaling limit (or failure) reached for this sweep
     import plot
     plot.plot(res, HERE / "scaling")

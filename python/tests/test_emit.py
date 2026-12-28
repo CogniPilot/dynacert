@@ -14,20 +14,20 @@ import sympy as sp
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from dynacert.claim.problem import Expr  # noqa: E402
-from dynacert.emit import bridge, emit_with_bounds, handbuilt as H, normal, project  # noqa: E402
+from dynacert.claim.problem import Expr, Guarantee, Problem  # noqa: E402
+from dynacert.emit import bridge, emit_with_bounds, normal, project  # noqa: E402
 from dynacert.emit.expr import from_sympy, lin, range_  # noqa: E402
 from dynacert.methods.lmi import METHOD as LMI  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
-V1 = H.V1 / "certs" / "Certs"
+CONVERTED = REPO / "examples" / "converted"
 LEAN = os.environ.get("DYNACERT_LEAN_TESTS") == "1"
 
 
 def audit(tmp: Path, spec: str, cert: str) -> subprocess.CompletedProcess:
     (tmp / "Spec.lean").write_text(spec)
     mods = project.write(tmp, cert)
-    return subprocess.run([sys.executable, str(REPO / "scripts/audit_cert.py"), "--strict",
+    return subprocess.run([sys.executable, str(REPO / "scripts/audit_cert.py"),
                            str(tmp / "Spec.lean"), *(str(tmp / f"{m}.lean") for m in mods)],
                           capture_output=True, text=True)
 
@@ -58,11 +58,46 @@ def test_lin_and_range_mirror():
     assert range_(sq, [(Fraction(-2), Fraction(1))]) == (0, 4)
 
 
+def closed_loop_regulation() -> Problem:
+    """examples/ClosedLoop/ClosedLoop.mo regulated at rest (x_ref = v_ref = a_ref = 0, so the
+    reference inputs drop out): states (x, v), input d with |d| ≤ 1, parameters
+    (m, c, k, kp, kd) = (1, 0.2, 1, 2, 0.8) fixed, x(0) = v(0) = 0, guarantees |x| ≤ 1 and
+    |v| ≤ 2 (ids REQ-x, REQ-v). der(v) = (u_ff − kp e − kd ev + d − c v − k x) / m with
+    e = x, ev = v, u_ff = 0."""
+    x, v, d = Expr.state(0), Expr.state(1), Expr.input(0)
+    m_, c, k, kp, kd = (Expr.param(i) for i in range(5))
+    F = Expr("sub", (Expr("neg", (Expr("mul", (kp, x)),)), Expr("mul", (kd, v))))
+    dv = Expr("div", (Expr("sub", (Expr("sub", (Expr("add", (F, d)), Expr("mul", (c, v)))),
+                                   Expr("mul", (k, x)))), m_))
+    q = Fraction
+    return Problem(
+        2, 1, 5, [v, dv],
+        [(q(1), q(1)), (q(1, 5), q(1, 5)), (q(1), q(1)), (q(2), q(2)), (q(4, 5), q(4, 5))],
+        [(q(0), q(0)), (q(0), q(0))],
+        [Guarantee(x, "bound", q(1), id="REQ-x", name="ex"),
+         Guarantee(v, "bound", q(2), id="REQ-v", name="ev")],
+        peak=[(0, q(1))],
+        state_names=["x", "v"], input_names=["d"], param_names=["m", "c", "k", "kp", "kd"])
+
+
+def _dc2(spec_file: Path):
+    """`(Problem, Model, Spec)` of a spec model as `dynacert prove` builds them: the claim
+    (`dynacert.claim.build`) and the methods' model (`dynacert.frontend.load`)."""
+    from dynacert import claim, frontend
+    from dynacert.claim import rumoca_env
+    try:
+        rumoca_env.ensure()
+    except rumoca_env.RumocaMissing as e:
+        pytest.skip(str(e))
+    p = frontend.load(str(spec_file))
+    return claim.build(spec_file).problem, p.model, p.spec
+
+
 # ---- lmi -----------------------------------------------------------------------------------
 
 @pytest.fixture(scope="module")
 def closed_loop():
-    P = H.closed_loop_regulation()
+    P = closed_loop_regulation()
     m, s = bridge.to_model_spec(P)
     c = LMI.search(m, s)
     return P, c
@@ -88,23 +123,19 @@ def test_lmi_builds(closed_loop, tmp_path):
 
 # ---- sector / compose ----------------------------------------------------------------------
 
-needs_v1 = pytest.mark.skipif(not V1.is_dir(), reason="DynaCert 1 checkout not found")
-
-
-def _v1(name, method):
+def _converted(name, method):
     from dynacert.methods.sector import COMPOSE, SECTOR
-    P, m, s = H.from_v1(name)
+    P, m, s = _dc2(CONVERTED / name / f"{name}Guarantees.mo")
     c = (SECTOR if method == "sector" else COMPOSE).search(m, s)
     return P, m, c
 
 
-@needs_v1
 @pytest.mark.parametrize("name,method", [("InvertedPendulumHold", "sector"),
                                          ("CraneHoistSwing", "compose")])
 def test_sector_emit(name, method, tmp_path):
-    P, m, c = _v1(name, method)
+    P, m, c = _converted(name, method)
     cert, b = emit_with_bounds(c, P, model=m)
-    for g in P.guar:     # read at the member level: within 0.1 % of DynaCert 1's bound
+    for g in P.guar:     # read at the member level: within 0.1 % of the search's bound
         assert b[g.id] <= c.bounds[g.id] * Fraction(1001, 1000)
     r = audit(tmp_path, project.spec_lean(P), cert)
     assert r.returncode == 0, r.stdout
@@ -113,21 +144,17 @@ def test_sector_emit(name, method, tmp_path):
         assert "[propext, Classical.choice, Quot.sound]" in out
 
 
-@needs_v1
 def test_rdd2hover_link_exact():
-    """The v1 compose decomposition is an exact identity against the claim-built Problem."""
-    from dynacert.claim.build import build as claim_build
+    """The compose decomposition is an exact identity against the claim-built Problem."""
     from dynacert.emit.mapping import ModelMap
     from dynacert.methods.sector import sector_problem
-    ex = REPO / "examples" / "aerospace"
-    cl = claim_build(ex / "Rdd2HoverSpec.mo", ex / "Rdd2Hover.mo")
-    m, s = H.rdd2hover_model_spec()
+    P, m, s = _dc2(REPO / "examples" / "aerospace" / "Rdd2HoverSpec.mo")
     sp_ = sector_problem(m, s)
-    M = ModelMap(cl.problem, m)
+    M = ModelMap(P, m)
     sig = [normal.Signal("residual", expr=M.conv(ch.expr)) for ch in sp_.channels]
     sig += [normal.Signal("input", index=M.input_index[d]) for d in sp_.dists]
     I = [[int(i == j) for j in range(12)] for i in range(12)]
-    L = normal.link(cl.problem, I, sig, A=sp_.A, B=None)
+    L = normal.link(P, I, sig, A=sp_.A, B=None)
     assert L.A == [[Fraction(a) for a in r] for r in sp_.A]
 
 
@@ -212,7 +239,7 @@ def test_native_rendering_and_audit(closed_loop, tmp_path):
     assert nat == E.native(kern)
     r = audit(tmp_path, project.spec_lean(P), nat)                     # strict: refused
     assert r.returncode != 0 and "native_decide" in r.stdout
-    r = subprocess.run([sys.executable, str(REPO / "scripts/audit_cert.py"), "--strict",
+    r = subprocess.run([sys.executable, str(REPO / "scripts/audit_cert.py"),
                         "--allow-native", str(tmp_path / "Spec.lean"),
                         str(tmp_path / "Cert.lean")], capture_output=True, text=True)
     assert r.returncode == 0 and "native_decide allowed" in r.stdout, r.stdout

@@ -16,9 +16,9 @@ The two input files are in `examples/tutorial/`.
 
 You need three things:
 
-- **This repository**, on branch `v2`.
+- **This repository**, on branch `main`.
 - **The Lean library, built once.** Run `cd lean && ../scripts/lean-capped.sh lake build` (about 3 minutes, peak 6.5 GB). See `docs/lean.md`.
-- **A rumoca build from branch `dynacert-upstream`** (its CLI and Python binding). DynaCert finds it automatically when it sits next to this repository at `../rumoca/rumoca-dynacert-up`. Otherwise set `DYNACERT_RUMOCA_V2` to its folder (see `docs/rumoca-dynacert-v2.md`). The code-generation targets are in this repository (`rumoca-targets/`).
+- **rumoca 0.11.1** (its CLI and Python binding). Run `cd python && python3 -m dynacert.claim.rumoca_env install` once; it puts both in `.rumoca/0.11.1/` of this repository, where DynaCert finds them (see `docs/rumoca-dynacert-v2.md`). The code-generation targets are in this repository (`rumoca-targets/`).
 
 The commands below run DynaCert 2 from the checkout:
 
@@ -80,7 +80,7 @@ dynacert prove examples/tutorial/MassSpringDamper.mo examples/tutorial/MassSprin
 Real output:
 
 ```text
-rumoca: rumoca 0.10.1 (dynacert-v2@36cf1a10f4+dirty, …/rumoca/rumoca-dynacert-v2)
+rumoca: rumoca 0.11.1 (…/.rumoca/0.11.1/rumoca)
 MassSpringDamperSpec: claim about MassSpringDamper (2 states, 1 inputs, 5 parameters, 1 guarantees) -> out/msd/Spec.lean
 5 method(s), policy all
 lmi: Lean build of Cert.lean (capped at 8G)
@@ -228,7 +228,7 @@ lake env lean --stdin <<< $'import Cert\n#print axioms certified'
 # 'certified' depends on axioms: [propext, Classical.choice, Quot.sound]
 ```
 
-`scripts/audit_cert.py --strict Spec.lean Cert.lean` also checks the certificate. It confirms that `Cert.lean` uses only data definitions and an allowed list of tactics, and that nothing adds new assumptions.
+`scripts/audit_cert.py Spec.lean Cert.lean` also checks the certificate. It confirms that `Cert.lean` uses only data definitions and an allowed list of tactics, and that nothing adds new assumptions.
 
 ## 7. Simulate: Monte Carlo and the worst case
 
@@ -320,13 +320,13 @@ def equations(call=_call):
     ]
 ```
 
-You can also produce these exports with rumoca directly, without DynaCert. `W` is the `rumoca-dynacert-v2` folder:
+You can also produce these exports with rumoca directly, without DynaCert. `R` is this repository:
 
 ```bash
 cd examples/tutorial
-$W/target/debug/rumoca compile MassSpringDamper.mo --model MassSpringDamper --target $W/examples/codegen/lean_dae     --output exports/lean
-$W/target/debug/rumoca compile MassSpringDamper.mo --model MassSpringDamper --target $W/examples/codegen/dynacert_sem --output exports/sem
-$W/target/debug/rumoca compile MassSpringDamper.mo --model MassSpringDamper --target $W/examples/codegen/sympy_dae    --output exports/python
+$R/.rumoca/0.11.1/rumoca compile MassSpringDamper.mo --model MassSpringDamper --target $R/rumoca-targets/lean_dae     --output exports/lean
+$R/.rumoca/0.11.1/rumoca compile MassSpringDamper.mo --model MassSpringDamper --target $R/rumoca-targets/dynacert_sem --output exports/sem
+$R/.rumoca/0.11.1/rumoca compile MassSpringDamper.mo --model MassSpringDamper --target $R/rumoca-targets/sympy_dae    --output exports/python
 ```
 
 Edit the plant, for example `kp`, and rerun them to watch the change appear in each export.
@@ -371,5 +371,5 @@ So the controller provably keeps |x| ≤ 1 m for any disturbance up to about 1.1
 
 ## Current limitations
 
-- **rumoca's `dynacert-v2` build is required.** It is a development branch, not yet released. Its expression-tree export handles scalar models only; plants with array variables are refused with a clear message.
-- **Only lmi has a Lean emitter so far.** The sector and compose emitters for nonlinear models are in progress.
+- **rumoca 0.11.1 is required.** The expression-tree export (`dynacert_sem`) handles scalar models only; plants with array variables are refused with a clear message.
+- **lmi, sector and compose have Lean emitters.** polyhedral and switched find candidates but cannot emit Lean yet.

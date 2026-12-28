@@ -82,7 +82,7 @@ def candidate(method: str, model, spec, by_output: dict, data: dict, t0: float,
 
 
 class SearchMethod:
-    """Base for the ported methods: `emit` waits on the claim generator (R1, R3, R4)."""
+    """Base for the ported methods; `emit` goes through `dynacert.emit`."""
     name = ""
     cost = 100
 

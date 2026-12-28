@@ -29,7 +29,6 @@ class Verdict(str, Enum):
 #: (every fact decided by the Lean kernel) earns the plain "proved".
 PROVED_AS = {"kernel": "proved", "native": "proved (native)",
              "none": "certified (not kernel-checked)"}
-PROVED_LABELS = frozenset(PROVED_AS.values())
 
 
 def proved_label(check: str | None) -> str:

@@ -20,6 +20,7 @@ from dynacert import record  # noqa: E402
 from dynacert.methods.contract import YES, Candidate  # noqa: E402
 from dynacert.record import check, core, hashing, stubs, versions  # noqa: E402
 from dynacert.spec import sets  # noqa: E402
+from closedloop_spec import closed_loop_spec  # noqa: E402
 
 FIX = Path(__file__).parent / "fixtures" / "ClosedLoop"
 
@@ -34,12 +35,8 @@ def tree(tmp_path):
     return tmp_path, d / "ClosedLoopTracking.mo"
 
 
-def _spec(path):
-    return stubs.read_spec(path)
-
-
 def _record(root, path, runs=None):
-    s = _spec(path)
+    s = closed_loop_spec(path)
     runs = check.run(None, s, stubs.methods()) if runs is None else runs
     return core.new(s, runs, root=root)
 
@@ -123,7 +120,7 @@ def _builder(text, method, spec):
 
 def test_built_bound_proves_and_tightest_built_is_kept(tree):
     root, path = tree
-    s = _spec(path)
+    s = closed_loop_spec(path)
     ms = [*stubs.methods(), _Built(Fraction(9, 10))]
     runs = check.run(None, s, ms, builder=_builder)
     rec = core.new(s, runs, root=root)
@@ -139,7 +136,7 @@ def test_built_bound_proves_and_tightest_built_is_kept(tree):
 
 def test_policy_first_skips_after_proof(tree):
     _, path = tree
-    s = _spec(path)
+    s = closed_loop_spec(path)
     runs = check.run(None, s, [_Built(Fraction(1, 2)), *stubs.methods()], builder=_builder,
                      policy="first")
     assert [r.status for r in runs] == ["built", "skipped", "skipped", "skipped"]
@@ -156,14 +153,14 @@ def test_method_errors_are_recorded_not_raised(tree):
         def search(self, model, spec):
             raise RuntimeError("solver crashed")
 
-    runs = check.run(None, _spec(path), [Boom(1)])
+    runs = check.run(None, closed_loop_spec(path), [Boom(1)])
     assert runs[0].status == "error" and "solver crashed" in runs[0].reason
 
 
 def test_evidence_sets_upper_end_and_violation(tree):
     root, path = tree
     rec = _record(root, path)
-    s = _spec(path)
+    s = closed_loop_spec(path)
     rec = record.apply_evidence(rec, stubs.validate(s, n=7), n=7, seed=3, stub=True)
     g = rec["guarantees"][0]
     assert g["margin"]["hi"] == pytest.approx(0.5) and g["verdict"] == "undecided"
@@ -236,7 +233,7 @@ def test_version_pins(tmp_path):
 
 
 def test_stub_reader_reads_the_fixture():
-    s = _spec(FIX / "ClosedLoopTracking.mo")
+    s = closed_loop_spec(FIX / "ClosedLoopTracking.mo")
     assert (s.model, s.plant, s.plant_class) == ("ClosedLoopTracking", "plant", "ClosedLoop")
     kinds = [type(a).__name__ for a in s.assumptions]
     assert kinds == ["Interval", "Box", "PeakBounded", "Reference"]

@@ -22,16 +22,14 @@ the claim (Spec.lean) is generated from the spec model itself, never from this.
    (`d.y`) and is declared as that input or parameter. The binding equations
    (`plant.d = d.y`, the flattened `connect(d.y, plant.d)`) are dropped, as are the blocks'
    own simulation equations (test signals, the reference's integrator chain, margins).
-3. rumoca compiles the problem model with the `sympy-dae` target (the binary DynaCert 1 used,
-   `DYNACERT_RUMOCA`), and `dynacert.model.load` reads it. Names keep their flattened form
+3. rumoca compiles the problem model with DynaCert's `sympy_dae` target (`rumoca_env`), and
+   `dynacert.model.load` reads it. Names keep their flattened form
    (`plant.x`), so Spec targets are model variable names.
 """
 
 from __future__ import annotations
 
-import os
 import re
-import shutil
 import subprocess
 import tempfile
 from dataclasses import dataclass, field
@@ -39,16 +37,9 @@ from fractions import Fraction
 from pathlib import Path
 
 from . import model as model_mod
+from .claim import rumoca_env
 from .spec import read as rd
 from .spec import sets
-
-DEFAULT_TARGETS = Path(os.environ.get(
-    "DYNACERT_TARGETS",
-    "/home/micah/Research/development/rumoca/rumoca-dynacert/examples/codegen"))
-DEFAULT_RUMOCAS = (
-    "/home/micah/Research/development/rumoca/lean_target/rumoca-dynacert-physical",
-    "/home/micah/Research/development/rumoca/lean_target/rumoca-dynacert-pinned",
-)
 
 SIGNALS = ("Assume.PeakBounded", "Assume.BallBounded", "Assume.VaryingInterval",
            "Assume.Reference")
@@ -64,13 +55,8 @@ class Problem:
 
 
 def rumoca_bin() -> str:
-    b = os.environ.get("DYNACERT_RUMOCA")
-    if not b:
-        b = next((p for p in DEFAULT_RUMOCAS if Path(p).exists()), None)
-    b = b or shutil.which("rumoca")
-    if not b:
-        raise rd.SpecError("rumoca not found (set DYNACERT_RUMOCA)")
-    return b
+    """The rumoca CLI (`dynacert.claim.rumoca_env`)."""
+    return str(rumoca_env.ensure()["bin"])
 
 
 def _lit(v) -> str:
@@ -180,8 +166,7 @@ def problem_text(c: rd.Compiled, spec: sets.Spec, b: rd.Binder) -> tuple[str, di
             bind = f" = {rd.show(d.binding, True, rename)}"
         else:
             bind = ""
-        # rumoca 0.10.3's flat Modelica dropped a component's input/output prefixes; the
-        # dynacert-v2 build keeps them. Causality here comes from the blocks alone.
+        # Causality here comes from the blocks alone, not the plant's input/output prefixes.
         pre = " ".join(x for x in d.prefixes if x not in ("input", "output"))
         lines.append(f"  {pre + ' ' if pre else ''}{d.type}{dims} '{d.name}'{mod}{bind}{desc};")
         declared.add(d.name)
@@ -239,7 +224,7 @@ def compile_problem(text: str, name: str, work: Path) -> model_mod.Model:
     mo.write_text(text)
     out = work / "py"
     cmd = [rumoca_bin(), "compile", str(mo), "--model", name, "--target",
-           str(DEFAULT_TARGETS / "sympy_dae"), "--output", str(out)]
+           str(rumoca_env.ensure()["targets"] / "sympy_dae"), "--output", str(out)]
     r = subprocess.run(cmd, capture_output=True, text=True, cwd=work)
     if r.returncode != 0:
         raise rd.SpecError(f"rumoca could not compile the problem model:\n{r.stdout}\n"

@@ -2,9 +2,8 @@
 
 Importing this package registers every ported method; `portfolio()` lists them cheapest
 first: lmi (10) < polyhedral (20) < switched (30) < sector (40) < compose (45). The search
-code is a copy of DynaCert 1's (`methods/search/`), checked against it as the oracle
-(`oracle_compare.py`, docs/methods.md). Emitting Lean is not ported yet (`emit` raises
-`NotImplementedError`).
+code came from DynaCert 1 (`methods/search/`, docs/methods.md). Lean is emitted by
+`dynacert.emit` for lmi, sector and compose; polyhedral and switched have no emitter yet.
 """
 
 from .contract import REGISTRY, YES, Applies, Candidate, Method, portfolio, register

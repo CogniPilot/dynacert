@@ -2,9 +2,10 @@
 
 Four panels, each one measure on one axis (log scales):
   (a) chain family: search, emit and kernel time against state dimension n;
-  (b) ring of 6 (n = 12): search and kernel time against vertex count 2^k;
-  (c) symmetric ring (N carts, all frictions uncertain, 2^N vertices): kernel and search time
-      with and without symmetry reduction;
+  (b) ring of 6 (n = 12): search time (and kernel time, once polytopic certificates are
+      emitted) against vertex count 2^k;
+  (c) symmetric ring (N carts, all frictions uncertain, 2^N vertices): search time (and kernel
+      time) with and without symmetry reduction;
   (d) size of what the kernel checks: Cert.lean bytes and witness denominator digits
       against n (chain family).
 Failed / over-limit cases are drawn as hollow markers at the limit and labelled.
@@ -19,6 +20,8 @@ from pathlib import Path
 # categorical slots 1-4 (validated reference palette, light mode)
 C1, C2, C3, C4 = "#2a78d6", "#eb6834", "#1baf7a", "#eda100"
 INK, MUTED, GRID = "#1f1f1e", "#6b6a63", "#e4e3dd"
+# "search-only": searched, no emitter for the certificate (polytopic lmi), no kernel time
+OK = ("ok", "search-only")
 
 
 def _style(ax, title, xlabel, ylabel):
@@ -44,7 +47,7 @@ def _series(ax, xs, ys, color, marker, label):
 def _limits(ax, rows, x_key, y_val, seen=None):
     seen = set() if seen is None else seen
     for r in rows:
-        if r["status"] != "ok":
+        if r["status"] not in OK:
             x = r.get(x_key)
             if x is None:
                 continue
@@ -86,7 +89,7 @@ def plot(res: dict, stem: Path):
 
     ax = axs[0, 1]
     vs = by("vertices")
-    ok = [r for r in vs if r["status"] == "ok"]
+    ok = [r for r in vs if r["status"] in OK]
     v = [r["vertices"] for r in ok]
     _series(ax, v, [net(r) for r in ok], C1, "o", "kernel check")
     _series(ax, v, [r["search_s"] for r in ok], C2, "s", "search")
@@ -100,7 +103,7 @@ def plot(res: dict, stem: Path):
     sy, ns = by("ring-sym"), by("ring-nosym")
     seen = set()
     for rs, col, lab in ((sy, C1, "with symmetry"), (ns, C2, "without symmetry")):
-        ok = [r for r in rs if r["status"] == "ok"]
+        ok = [r for r in rs if r["status"] in OK]
         v = [r["vertices"] for r in ok]
         _series(ax, v, [net(r) for r in ok], col, "o", f"kernel, {lab}")
         _series(ax, v, [r["search_s"] for r in ok], col, "x", f"search, {lab}")
@@ -127,7 +130,7 @@ def plot(res: dict, stem: Path):
     _style(ax, "(d) chain: size of what the kernel checks", "state dimension n", "kB / digits")
     ax.legend(fontsize=8, frameon=False, loc="lower right")
 
-    fig.suptitle("DynaCert 1 lmi: search and kernel-check time against size", x=0.01,
+    fig.suptitle("DynaCert 2 lmi: search and kernel-check time against size", x=0.01,
                  ha="left", fontsize=11, color=INK)
     fig.tight_layout()
     for ext in ("png", "pdf"):

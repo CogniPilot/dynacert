@@ -4,7 +4,6 @@ the claim generator's substitution as the cross-check."""
 
 from __future__ import annotations
 
-import os
 import shutil
 import subprocess
 from fractions import Fraction as F
@@ -12,10 +11,12 @@ from pathlib import Path
 
 import pytest
 
-W = Path("/home/micah/Research/development/rumoca/rumoca-dynacert-up")
-os.environ.setdefault("DYNACERT_RUMOCA_V2", str(W))
-if not (Path(os.environ["DYNACERT_RUMOCA_V2"]) / "target" / "dynacert-py").is_dir():
-    pytest.skip("needs DynaCert 2's rumoca build (DYNACERT_RUMOCA_V2)", allow_module_level=True)
+from dynacert.claim import rumoca_env  # noqa: E402
+
+try:
+    rumoca_env.ensure()
+except rumoca_env.RumocaMissing as e:
+    pytest.skip(f"needs DynaCert 2's rumoca: {e}", allow_module_level=True)
 
 from dynacert import claim  # noqa: E402
 from dynacert.claim import provenance, sem  # noqa: E402
@@ -78,7 +79,7 @@ def test_recognition_is_by_rumoca_provenance(msd):
     kinds = {i.name: i.cls for i in provenance.recognize(msd.compiled)}
     assert kinds == {"d": "DynaCert.Assume.PeakBounded", "x": "DynaCert.Guarantee.Bound"}
     assert provenance.RECOGNIZER == "rumoca provenance"
-    assert msd.compiled.provenance and {"path", "class_name", "modified_class"} <= set(
+    assert msd.compiled.provenance and {"path", "class_name", "extends", "redeclared"} <= set(
         msd.compiled.provenance[0])
 
 

@@ -28,7 +28,7 @@ import numpy as np
 import sympy as sp
 
 from .sim import SCALAR, SympyBackend
-from .space import Scenario, ScenarioSpace
+from .space import Scenario
 
 
 class Deadline(Exception):

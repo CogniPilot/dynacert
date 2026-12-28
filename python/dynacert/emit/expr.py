@@ -39,19 +39,6 @@ def to_sympy(e: Expr, xs, ws, ps):
     return e.to_sympy(xs, ws, ps)
 
 
-def problem_sympy(P: Problem, subs_fixed: bool = True):
-    """`(xs, ws, ps, f, guar)`: sympy right-hand sides and guarantee expressions, with fixed
-    parameters substituted when `subs_fixed`."""
-    xs, ws, ps = symbols(P.n, P.m, P.k)
-    pv = list(ps)
-    if subs_fixed:
-        for l, v in fixed_params(P).items():
-            pv[l] = rat(v)
-    f = [e.to_sympy(xs, ws, pv) for e in P.f]
-    g = [gg.e.to_sympy(xs, ws, pv) for gg in P.guar]
-    return xs, ws, ps, f, g
-
-
 def from_sympy(e, leaf) -> Expr:
     """`leaf(symbol) -> Expr` maps each free symbol (state/input/param/inlined algebraic)."""
     e = sp.sympify(e)

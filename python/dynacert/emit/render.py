@@ -11,6 +11,7 @@ from __future__ import annotations
 from fractions import Fraction
 
 from ..claim.problem import Problem
+from ..lean import q
 
 LINTERS = [
     "set_option linter.style.setOption false",
@@ -44,11 +45,6 @@ LIN_SIMP = ["Pi.add_apply", "Pi.sub_apply", "Dynacert.toReal", "Dynacert.QC.rvec
             "Matrix.cons_val_one", "Matrix.cons_val_fin_one", "Matrix.empty_val'",
             "Fin.succ_zero_eq_one", "Fin.succ_one_eq_two", "Fin.reduceSucc", "Matrix.cons_val_succ",
             "Rat.cast_zero", "Rat.cast_one", "Rat.cast_neg", "Rat.cast_ofNat", "Rat.coe_castHom"]
-
-
-def q(x) -> str:
-    x = Fraction(x)
-    return str(x.numerator) if x.denominator == 1 else f"{x.numerator}/{x.denominator}"
 
 
 def qQ(x) -> str:

@@ -34,10 +34,13 @@ import re
 from dataclasses import dataclass, field
 from fractions import Fraction
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from . import sets
 
-LIBRARY_VERSION = "0.1.0"
+if TYPE_CHECKING:
+    from ..claim.provenance import Instance
+
 REPO = Path(__file__).resolve().parents[3]
 LIBRARY = Path(os.environ.get("DYNACERT_LIBRARY", REPO / "modelica" / "DynaCert"))
 
@@ -880,43 +883,6 @@ def compile_spec(path, model: str | None = None, roots=()) -> Compiled:
 
 
 # ---- recognition ---------------------------------------------------------------------------
-
-
-
-@dataclass
-class Instance:
-    name: str                   # flat instance name: `c`, `d[2]`
-    kind: str                   # "Assume.Interval", ...
-    version: str
-    marker: str                 # flat name of the interface variable
-
-    @property
-    def base(self) -> str:
-        """`d[2]` -> `d` (an array of block instances is one assumption)."""
-        return re.sub(r"\[[^\]]*\]$", "", self.name)
-
-    @property
-    def index(self) -> int | None:
-        m = re.search(r"\[(\d+)\]$", self.name)
-        return int(m.group(1)) if m else None
-
-
-def _declaration_text(text: str, start: int) -> str:
-    """The declaration starting at `start`, up to its `;` (outside strings and brackets)."""
-    depth, j, n = 0, start, len(text)
-    while j < n:
-        ch = text[j]
-        if ch == '"':
-            j = text.index('"', j + 1) if '"' in text[j + 1:] else n
-        elif ch in "([{":
-            depth += 1
-        elif ch in ")]}":
-            depth -= 1
-        elif ch == ";" and depth <= 0:
-            return text[start:j]
-        j += 1
-    return text[start:]
-
 
 def recognize(c: Compiled) -> list[Instance]:
     """DynaCert block instances, recognized by class provenance (decision 5, no annotations):

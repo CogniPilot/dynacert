@@ -5,7 +5,6 @@ Run: PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 /usr/bin/python3 -m pytest python/tests/te
 
 from __future__ import annotations
 
-import math
 import shutil
 import subprocess
 from fractions import Fraction
@@ -25,7 +24,11 @@ FIX = REPO / "python" / "tests" / "fixtures" / "ClosedLoop"
 BLOCK_TESTS = ["IntervalTest", "VaryingIntervalTest", "BoxTest", "PeakBoundedTest",
                "BallBoundedTest", "ReferenceTest", "GuaranteeTest"]
 
-rumoca = pytest.importorskip("rumoca")
+try:
+    from dynacert.claim import rumoca_env
+    rumoca = rumoca_env.binding()
+except rumoca_env.RumocaMissing as e:
+    pytest.skip(f"needs DynaCert 2's rumoca: {e}", allow_module_level=True)
 
 
 def _sim(file, model, roots, T=2.0):

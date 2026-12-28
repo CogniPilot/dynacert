@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 
 import sympy as sp
 
+from ..methods.search.analysis import piecewise_atoms
 from ..model import Model
 
 
@@ -201,20 +202,11 @@ def _joint(residuals, unknowns) -> dict:
 MAX_MODES = 64
 
 
-def _piecewise_atoms(residuals) -> list:
-    found = []
-    for r in residuals:
-        for pw in sp.preorder_traversal(sp.sympify(r)):
-            if isinstance(pw, sp.Piecewise) and pw not in found:
-                found.append(pw)
-    return found
-
-
 def _joint_modes(residuals, unknowns) -> dict:
     """Joint solve; an `if`-expression that hides an unknown is split into modes and merged
     back into one Piecewise per unknown."""
     U = set(unknowns)
-    atoms = [pw for pw in _piecewise_atoms(residuals)
+    atoms = [pw for pw in piecewise_atoms(residuals)
              if any(c.free_symbols & U for _, c in pw.args)]
     if not atoms:
         return _joint(residuals, unknowns)

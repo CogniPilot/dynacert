@@ -23,8 +23,9 @@ from pathlib import Path
 import numpy as np
 import sympy as sp
 
+from ..claim import rumoca_env
 from .space import TWO_PI, Scenario, ScenarioSpace
-from .symbolic import ScalarModel, explicit
+from .symbolic import explicit
 
 
 @dataclass
@@ -305,7 +306,7 @@ class Harness:
     def __init__(self, space: ScenarioSpace, plant_class: str, flat_text: str | None = None,
                  drive: str = "signals"):
         self.space = sp_ = space
-        sm, K = space.sm, space.dist.segments
+        sm = space.sm
         self.flat = flat_text is not None
         self.prefix = "" if self.flat else "sys."
         self.renamed: dict | None = None    # flat mode: quoted name -> plain identifier
@@ -483,7 +484,7 @@ class RumocaBackend:
 
     def __init__(self, problem, space: ScenarioSpace, dt: float | None = None,
                  solver: str | None = None):
-        import rumoca
+        rumoca = rumoca_env.binding()
 
         self.rm, self.space, sm = rumoca, space, space.sm
         self.dt = dt or min(space.h / 25, space.T / 400)
@@ -564,9 +565,9 @@ class RumocaBackend:
 
 def available_rumoca() -> str | None:
     try:
-        import rumoca  # noqa: F401
-    except ImportError:
-        return "rumoca Python binding not installed"
+        rumoca_env.ensure()
+    except rumoca_env.RumocaMissing as e:
+        return str(e)
     return None
 
 

@@ -100,14 +100,6 @@ def psd_witness(M: Mat):
     return transpose(L0), d
 
 
-def check_witness(M: Mat, L: Mat, d: Vec) -> bool:
-    """Re-check `M = Lᵀ diag(d) L` and `d ≥ 0` exactly (mirror of the Lean check)."""
-    if any(x < 0 for x in d):
-        return False
-    D = [[d[i] if i == j else Fraction(0) for j in range(len(d))] for i in range(len(d))]
-    return matmul(matmul(transpose(L), D), L) == M
-
-
 def symmetrize(P) -> Mat:
     n = len(P)
     return [[(P[i][j] + P[j][i]) / 2 for j in range(n)] for i in range(n)]

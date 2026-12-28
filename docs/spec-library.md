@@ -98,8 +98,9 @@ and internals are `final`, so rumoca itself rejects modifying them.
 rumoca exports each component's class of origin (`Model.provenance()`,
 docs/rumoca-dynacert-v2.md). `dynacert.claim.provenance` accepts a record exactly when
 `class_name` is one of the library's block classes, it comes from the DynaCert library
-package (`top_package`, `class_file`), `modified_class` is false (no `extends`, `redeclared`,
-`redeclare_modifiers`, `class_overrides`) and every modifier names a parameter of the block. A
+package (top-level package `DynaCert`, `class_file`), the class is not modified (no `extends`,
+`redeclared`, `redeclare_modifiers`, `class_overrides`) and every modifier names a parameter of
+the block. A
 component whose class extends or replaces a DynaCert block is rejected. The record says which
 recognizer ran (`spec.reader`: `dynacert.claim (rumoca provenance)`).
 
@@ -144,7 +145,7 @@ removes every block, and gives each bound plant name its meaning:
 
 The front end drops the binding equations and the blocks' own simulation equations. A
 self-targeted output (`u.y`) is declared as an input or parameter of that name. rumoca's
-`sympy-dae` target (`DYNACERT_RUMOCA`, else the DynaCert 1 physical/pinned binary;
+`sympy-dae` target (the CLI and targets `dynacert.claim.rumoca_env` resolves: `DYNACERT_RUMOCA`,
 `DYNACERT_TARGETS`) compiles the problem model, and `dynacert.model.load` reads it. The
 quotes rumoca keeps on flat names are stripped, so model names equal Spec targets
 (`plant.x`, `e.u`).

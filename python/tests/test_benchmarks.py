@@ -102,7 +102,7 @@ def test_benchmark_definitions():
     if not (ARCH / "models" / "iss270.xml").exists():
         pytest.skip("run benchmarks/arch/fetch.py first")
     import benchmarks as bm
-    bs = {b.name: b for b in bm.all_benches(include_dc1=False)}
+    bs = {b.name: b for b in bm.all_benches(include_examples=False)}
     assert set(bs) == {"BLDF01", "BLDC01", "ISSF01", "HEAT01", "PLAN01"}
     assert bs["ISSF01"].model.n == 270 and bs["HEAT01"].model.n == 125
     assert bs["HEAT01"].model.x0_hi.sum() == pytest.approx(1.1 * 12)   # 3 x 2 x 2 hot block
@@ -139,7 +139,8 @@ def _matrices_from_mo(src: str):
 def test_chain_family(N):
     name, src = family.chain(N)
     assert name == f"ScaleChain{N}"
-    assert src.count("__Dynacert(certify)") == 1 and src.count("disturbance(bound") == 1
+    assert "__Dynacert" not in src and src.rstrip().endswith(f"end {name}Spec;")
+    assert src.count("DynaCert.Guarantee.Bound") == 1 and src.count("Assume.PeakBounded") == 1
     A, B = _matrices_from_mo(src)
     A_ref, B_ref = family.matrices("chain", N)
     np.testing.assert_allclose(A, A_ref)
@@ -157,7 +158,8 @@ def test_chain_conditioning():
 @pytest.mark.parametrize("N,k", [(3, 0), (4, 2), (5, 5)])
 def test_ring_family(N, k):
     name, src = family.ring(N, k)
-    assert src.count("uncertain(min") == k
+    assert src.count("DynaCert.Assume.Interval") == k
+    assert src.count("DynaCert.Guarantee.Bound") == N and src.count("Assume.PeakBounded") == N
     A, B = _matrices_from_mo(src)
     A_ref, B_ref = family.matrices("ring", N, k)
     np.testing.assert_allclose(A, A_ref)
@@ -173,3 +175,32 @@ def test_ring_rejects_bad_sizes():
         family.ring(2, 0)
     with pytest.raises(ValueError):
         family.ring(4, 5)
+
+
+@pytest.mark.parametrize("make,kind,N,k", [(lambda: family.chain(3), "chain", 3, 0),
+                                           (lambda: family.ring(3, 2), "ring", 3, 2)])
+def test_family_reads_as_spec(tmp_path, make, kind, N, k):
+    """`dynacert prove` reads the generated spec: the lmi problem has the reference A, B."""
+    from dynacert.claim import rumoca_env
+    try:
+        rumoca_env.ensure()
+    except rumoca_env.RumocaMissing as e:
+        pytest.skip(str(e))
+    from dynacert import frontend
+    from dynacert.methods import lmi
+    mo = family.write(tmp_path, make())
+    p = frontend.load(str(mo))
+    pb = lmi.linear_problem(p.model, p.spec)
+    A_ref, B_ref = family.matrices(kind, N, k)
+    order = [f"plant.{v}{i}" for v in "xv" for i in range(1, N + 1)]
+    idx = [[c.name for c in pb.coords].index(o) for o in order]
+    f = lambda M: np.array([[float(v) for v in r] for r in M])  # noqa: E731
+    A = f(pb.A if pb.vertices is None else pb.vertices[-1])
+    if pb.vertices is not None:     # the all-max corner: frictions 1..k at 1.5, not 1.0
+        A_ref = A_ref.copy()
+        for i in range(k):
+            A_ref[N + i, N + i] -= 0.5
+    np.testing.assert_allclose(A[np.ix_(idx, idx)], A_ref)
+    np.testing.assert_allclose(np.abs(f(pb.B))[idx].sum(), np.abs(B_ref).sum())
+    assert len(pb.outputs) == (1 if kind == "chain" else N)
+    assert (pb.vertices is None) == (k == 0) and (k == 0 or len(pb.vertices) == 2 ** k)

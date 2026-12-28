@@ -4,7 +4,6 @@ exit codes."""
 from __future__ import annotations
 
 import json
-import os
 import shutil
 import subprocess
 import sys
@@ -14,10 +13,12 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-W = Path("/home/micah/Research/development/rumoca/rumoca-dynacert-up")
-os.environ.setdefault("DYNACERT_RUMOCA_V2", str(W))
-if not (Path(os.environ["DYNACERT_RUMOCA_V2"]) / "target" / "dynacert-py").is_dir():
-    pytest.skip("needs DynaCert 2's rumoca build (DYNACERT_RUMOCA_V2)", allow_module_level=True)
+from dynacert.claim import rumoca_env  # noqa: E402
+
+try:
+    rumoca_env.ensure()
+except rumoca_env.RumocaMissing as e:
+    pytest.skip(f"needs DynaCert 2's rumoca: {e}", allow_module_level=True)
 
 from dynacert import cli
 from dynacert.claim import maximize as mx
@@ -85,37 +86,11 @@ def test_prove_writes_a_standalone_project(ex, tmp_path, capsys):
 def test_missing_rumoca_is_reported(ex, tmp_path, monkeypatch, capsys):
     from dynacert.claim import rumoca_env
     monkeypatch.setattr(rumoca_env, "_done", None)
-    monkeypatch.setenv("DYNACERT_RUMOCA_V2", str(tmp_path / "nowhere"))
+    monkeypatch.setenv("DYNACERT_RUMOCA_HOME", str(tmp_path / "nowhere"))
     monkeypatch.delenv("DYNACERT_RUMOCA", raising=False)
     monkeypatch.delenv("DYNACERT_TARGETS", raising=False)
     assert cli.main(["prove", *_args(ex, tmp_path / "o", "--no-build")]) == INFEASIBLE
-    assert "DYNACERT_RUMOCA_V2" in capsys.readouterr().err
-
-
-def test_without_emitter_candidates_are_undecided(ex, tmp_path, monkeypatch, capsys):
-    from dynacert.methods import contract
-
-    class M:
-        name, cost = "fake", 1
-
-        def applies(self, model, spec):
-            return contract.YES
-
-        def search(self, model, spec):
-            return contract.Candidate("fake", {"MSD-1": F(1, 2)})
-
-        def emit(self, *a):
-            raise AssertionError("not called")
-
-    monkeypatch.setattr(cli, "portfolio", lambda s, o, say: [M()])
-    monkeypatch.setattr(cli, "emitter", lambda: None)
-    out = tmp_path / "out"
-    assert cli.main(["check", *_args(ex, out, "--no-build", "--json")]) == FAILED
-    rec = json.loads(capsys.readouterr().out)["record_data"]
-    m = rec["methods"][0]
-    assert m["status"] == "not built" and cli.NO_EMITTER in m["reason"]
-    assert rec["theorem"]["note"] == cli.NO_EMITTER
-    assert rec["guarantees"][0]["verdict"] == "undecided"
+    assert "rumoca_env install" in capsys.readouterr().err
 
 
 def test_emitter_is_called_and_built(ex, tmp_path, monkeypatch, capsys):
@@ -246,7 +221,6 @@ def test_report_embeds_the_plots(tmp_path, monkeypatch):
     rec = json.loads((out / "record.json").read_text())
     rec["guarantees"][0].update(evidence=None)
     monkeypatch.setattr(pdf, "bounds_figure", lambda *a: None)
-    monkeypatch.setattr(pdf, "runs_figure", lambda *a: None)
     pdf.render(rec, out, out / "report.pdf")
     assert [Path(f).name for f, _ in seen] == ["mc_runs.png", "worst_case.png"]
 

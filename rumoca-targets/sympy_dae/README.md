@@ -35,6 +35,6 @@ Conventions:
   gives `0`), `noEvent`/`smooth`/`homotopy` erased as in Lean.
 
 ```sh
-rumoca compile Model.mo --model Model --target examples/codegen/sympy_dae --output out
+rumoca compile Model.mo --model Model --target rumoca-targets/sympy_dae --output out
 cd out && python3 -c 'import Model; print(Model.EQUATIONS)'
 ```

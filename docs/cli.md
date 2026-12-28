@@ -32,11 +32,11 @@ python -m dynacert ...                          the same
 
 Without `PLANT.mo` the plant class is resolved from the spec's directory and `MODELICAPATH`.
 
-DynaCert 2 needs rumoca's `dynacert-v2` build (docs/rumoca-dynacert-v2.md), never DynaCert 1's
-installed rumoca 0.10.3. It is found next to this checkout (`../rumoca/rumoca-dynacert-v2`)
-when nothing is set; otherwise set `DYNACERT_RUMOCA_V2=<rumoca-dynacert-v2 worktree>`, or the three
-variables it stands for: `DYNACERT_RUMOCA` (CLI), `DYNACERT_TARGETS` (codegen targets, with
-`dynacert_sem`) and `PYTHONPATH=<worktree>/target/dynacert-py` (binding with
+DynaCert 2 needs rumoca 0.11.1 (docs/rumoca-dynacert-v2.md), never DynaCert 1's installed
+rumoca 0.10.3. `python -m dynacert.claim.rumoca_env install` puts its CLI and Python binding in
+`.rumoca/0.11.1/` of this checkout, where they are found when nothing is set. Otherwise set
+`DYNACERT_RUMOCA_HOME=<dir>` (same layout), or the parts separately: `DYNACERT_RUMOCA` (CLI),
+`DYNACERT_TARGETS` (codegen targets, with `dynacert_sem`) and `PYTHONPATH` (binding with
 `Model.provenance()`). Without them every verb that compiles Modelica stops with that message
 (exit 2).
 The spec model is the last model in `SPEC.mo` unless `--model NAME`.
@@ -96,8 +96,8 @@ they are missing. Options:
 3. Search: the method portfolio, cheapest first (`--policy all|first`, `--methods A,B`), on
    the untrusted Python model (`dynacert.frontend`).
 4. Emit: each candidate goes to `dynacert.emit.emit(candidate, claim, model=...)`, which
-   returns Cert.lean. Until that package exists every candidate is recorded as
-   `not built` with the reason "undecided: no emitter".
+   returns Cert.lean. Emitters exist for `lmi`, `sector` and `compose`; a candidate of a method
+   without one (`polyhedral`, `switched`) is recorded as `not built` ("emit not available").
 5. Build: each emitted Cert.lean is built in OUT (capped) and its axioms printed; a build
    counts only with `propext`, `Classical.choice`, `Quot.sound`.
 6. OUT/Cert.lean = the kept built certificate; a final `lake build` of OUT (`--no-build`
@@ -155,7 +155,7 @@ The machine is shared, so the CLI caps itself:
 
 Only `kernel` can give the verdict `proved`. Every mode writes OUT/Spec.lean and OUT/Cert.lean;
 `none` writes the kernel form, so `--check kernel` or `cd OUT && lake build` checks it later.
-The certificate is audited in every mode (`scripts/audit_cert.py --strict`, with
+The certificate is audited in every mode (`scripts/audit_cert.py`, with
 `--allow-native` for `native`, which accepts the tactic `native_decide` in certificate files
 only). `record.json` keeps the mode in `theorem.check`, the audit line in `axioms.audit` and,
 for `native`, the extra axioms in `axioms.native`; the CLI summary prints a `check:` line and
@@ -179,7 +179,7 @@ Progress goes to stderr, the result to stdout.
 
 ```
 $ dynacert prove examples/tutorial/MassSpringDamper.mo examples/tutorial/MassSpringDamperSpec.mo -o out/msd
-rumoca: rumoca 0.10.1 (dynacert-v2@36cf1a10f4+dirty, …/rumoca/rumoca-dynacert-v2)
+rumoca: rumoca 0.11.1 (…/.rumoca/0.11.1/rumoca)
 MassSpringDamperSpec: claim about MassSpringDamper (2 states, 1 inputs, 5 parameters, 1 guarantees) -> out/msd/Spec.lean
 5 method(s), policy all
 lmi: Lean build of Cert.lean (capped at 8G)
@@ -190,10 +190,10 @@ switched: refused: no if-expressions in the equations (not a switched model)
 sector: refused: the closed loop is linear: no residual channels (use lmi)
 compose: refused: the closed loop is linear: no residual channels (use lmi)
 lake build of out/msd (capped at 8G)
-MSD-1: proved  margin [+0.156, n/a]  (kept 0.8438 from lmi)
+MSD-1: proved  margin [+0.156, n/a]  (kept 0.8439 from lmi)
 out: out/msd  (report.pdf, record.json, Cert.lean)
 $ dynacert validate examples/tutorial/MassSpringDamper.mo examples/tutorial/MassSpringDamperSpec.mo -o out/msd
-MSD-1: proved  margin [+0.156, +0.25]  (kept 0.8438 from lmi, worst run 0.7497)
+MSD-1: proved  margin [+0.156, +0.25]  (kept 0.8439 from lmi, worst run 0.7497)
 out: out/msd  (report.pdf updated)
 $ dynacert plot out/msd
 plot: out/msd/plots/runs.png

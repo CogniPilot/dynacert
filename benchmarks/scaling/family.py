@@ -1,17 +1,19 @@
 """Synthetic model family for the kernel-check scaling benchmark (spec: Kernel-check scaling, Q3).
 
-Every member is a DynaCert 1 annotated Modelica model (2.0 emitters don't exist yet), so the
-timing harness can run DynaCert 1's rumoca export, LMI search and Lean emitter on it.
+Every member is one Modelica file with two models: the plant (plain Modelica, no annotations)
+and, last, its spec ``<name>Spec`` (``DynaCert.Assume`` blocks for the gusts and the uncertain
+frictions, ``DynaCert.Guarantee.Bound`` on the station errors), the form ``dynacert prove``
+reads.
 
 Two axes:
 
 * state dimension: ``chain(N)``, N carts in a line, each held at its station by a PD loop,
   neighbours coupled by springs, a bounded gust on the last cart; n = 2N states, no
   uncertainty (one LMI, `ChannelCert`).
-* vertex count: ``ring(N, k)``, N identical carts on a closed track (like DynaCert 1's
-  ``CartRingUncertain``) with the rolling friction of the first k carts uncertain, so the
+* vertex count: ``ring(N, k)``, N identical carts on a closed track (like
+  ``examples/converted/CartRingUncertain``) with the rolling friction of the first k carts uncertain, so the
   polytope has 2^k corners. With k = N the family is invariant under the dihedral group, and
-  DynaCert 1's symmetry reduction solves one LMI per corner orbit; the harness runs the same
+  the lmi method's symmetry reduction solves one LMI per corner orbit; the harness runs the same
   model with the reduction on and off.
 
 ``stiffness_spread`` scales the station gain along the chain geometrically (cart i gets
@@ -29,6 +31,22 @@ def _num(v) -> str:
     return f"{float(f):.6g}"
 
 
+#: Guarantee limit: loose on purpose, the benchmark times the bound the search finds.
+LIMIT = 1000
+
+
+def _spec(plant: str, nominal: str, mods: list[str], assume: list[str], eqs: list[str],
+          outs: list[str]) -> str:
+    L = [f'model {plant}Spec "Assumptions and guarantees for {plant} ({nominal})"', *assume,
+         f"  {plant} plant" + (f"({', '.join(mods)})" if mods else "") + ";"]
+    L += [f'  DynaCert.Guarantee.Bound {o}(limit = {LIMIT}, id = "REQ-{plant}-{o}");'
+          for o in outs]
+    L.append("equation")
+    L += eqs + [f"  {o}.u = plant.{o};" for o in outs]
+    L.append(f"end {plant}Spec;")
+    return "\n".join(L) + "\n"
+
+
 def chain(N: int, stiffness_spread: float = 1.0, gust: float = 0.2) -> tuple[str, str]:
     """(model name, Modelica source) of an N-cart chain, n = 2N."""
     if N < 1:
@@ -42,11 +60,9 @@ def chain(N: int, stiffness_spread: float = 1.0, gust: float = 0.2) -> tuple[str
     for i in range(1, N + 1):
         ki = 1.0 if N == 1 else stiffness_spread ** ((i - 1) / (N - 1))
         L.append(f'  parameter Real k{i} = {_num(ki)} "Station gain, cart {i} [1/s2]";')
-    L.append(f'  input Real d "Gust on cart {N} [m/s2]" '
-             f'annotation(__Dynacert(disturbance(bound = {_num(gust)})));')
+    L.append(f'  input Real d "Gust on cart {N} [m/s2]";')
     for i in range(1, N + 1):
-        ann = ' annotation(__Dynacert(certify))' if i == N else ''
-        L.append(f'  Real x{i}(start = 0, fixed = true) "Station error, cart {i} [m]"{ann};')
+        L.append(f'  Real x{i}(start = 0, fixed = true) "Station error, cart {i} [m]";')
     for i in range(1, N + 1):
         L.append(f'  Real v{i}(start = 0, fixed = true);')
     L.append("equation")
@@ -62,7 +78,10 @@ def chain(N: int, stiffness_spread: float = 1.0, gust: float = 0.2) -> tuple[str
             rhs += " + d"
         L.append(f"  der(v{i}) = {rhs};")
     L.append(f"end {name};")
-    return name, "\n".join(L) + "\n"
+    spec = _spec(name, f"gust on cart {N}, |x{N}| guaranteed", [],
+                 [f"  DynaCert.Assume.PeakBounded d(bound = {_num(gust)});"],
+                 ["  plant.d = d.y;"], [f"x{N}"])
+    return name, "\n".join(L) + "\n" + spec
 
 
 def ring(N: int, k: int, gust: float = 0.2) -> tuple[str, str]:
@@ -78,14 +97,11 @@ def ring(N: int, k: int, gust: float = 0.2) -> tuple[str, str]:
          '  parameter Real kc = 0.5 "Coupling spring to each neighbour [1/s2]";',
          '  parameter Real kd = 2.0 "PD velocity gain [1/s]";']
     for i in range(1, N + 1):
-        ann = " annotation(__Dynacert(uncertain(min = 0.5, max = 1.5)))" if i <= k else ""
-        L.append(f'  parameter Real c{i} = 1.0 "Rolling friction, cart {i} [1/s]"{ann};')
+        L.append(f'  parameter Real c{i} = 1.0 "Rolling friction, cart {i} [1/s]";')
     for i in range(1, N + 1):
-        L.append(f'  input Real d{i} "Gust on cart {i} [m/s2]" '
-                 f'annotation(__Dynacert(disturbance(bound = {_num(gust)})));')
+        L.append(f'  input Real d{i} "Gust on cart {i} [m/s2]";')
     for i in range(1, N + 1):
-        L.append(f'  Real x{i}(start = 0, fixed = true) "Station error, cart {i} [m]" '
-                 'annotation(__Dynacert(certify));')
+        L.append(f'  Real x{i}(start = 0, fixed = true) "Station error, cart {i} [m]";')
     for i in range(1, N + 1):
         L.append(f'  Real v{i}(start = 0, fixed = true);')
     L.append("equation")
@@ -96,7 +112,14 @@ def ring(N: int, k: int, gust: float = 0.2) -> tuple[str, str]:
         L.append(f"  der(v{i}) = -k*x{i} - kd*v{i} - c{i}*v{i} + kc*(x{prv} - x{i}) "
                  f"+ kc*(x{nxt} - x{i}) + d{i};")
     L.append(f"end {name};")
-    return name, "\n".join(L) + "\n"
+    rng = range(1, N + 1)
+    spec = _spec(name, f"{k} uncertain frictions, every |x_i| guaranteed",
+                 [f"c{i} = c{i}.value" for i in range(1, k + 1)],
+                 [f"  DynaCert.Assume.Interval c{i}(nominal = 1, min = 0.5, max = 1.5);"
+                  for i in range(1, k + 1)]
+                 + [f"  DynaCert.Assume.PeakBounded d{i}(bound = {_num(gust)});" for i in rng],
+                 [f"  plant.d{i} = d{i}.y;" for i in rng], [f"x{i}" for i in rng])
+    return name, "\n".join(L) + "\n" + spec
 
 
 def write(out_dir: Path, name_src: tuple[str, str]) -> Path:

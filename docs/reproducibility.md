@@ -12,43 +12,24 @@ Everything that affects what a certificate means or whether it checks is pinned.
 | Mathlib | `5e932f97dd25535344f80f9dd8da3aab83df0fe6` (the commit gnc_lean is verified against, from its `flake.lock`) | `lean/lakefile.toml`, `lean/lake-manifest.json` | lake (manifest revision) |
 | gnc_lean | `0c01537b94677d38c0547a72c1dc12a7e87db234` (github.com/CogniPilot/gnc_lean) | same | lake |
 | Mathlib's dependencies | batteries `756e3321`, aesop `7152850e`, Qq `707efb56`, proofwidgets `4dd0959c` (v0.0.95+lean-v4.29.1), plausible `83e90935`, LeanSearchClient `c5d5b8fe`, importGraph `48d5698b`, Cli `7802da01` | `lean/lake-manifest.json` | lake |
-| rumoca, Lean target | `rumoca 0.10.1`, sha256 `0f447043e00aebc42ebbaf59e84019d800ea3d11737ae49b3ab2f79968752e30` (`../rumoca/lean_target/rumoca-dynacert-pinned`, env `DYNACERT_RUMOCA`) | `scripts/ci.sh`, `Dockerfile` | `ci.sh` (version + sha256) |
-| rumoca templates | `../rumoca/rumoca-dynacert/examples/codegen` (`lean_dae`, `sympy_dae`, …; env `DYNACERT_TARGETS`, checkout at `a3a96a7bf`); `lean_dae/` `prelude.lean.jinja` renders `Rumoca/Prelude.lean` with sha256 `c1c16d3a40c1d14528fa529e390743f6a04a3a9c6ea1e88471c4a4de4941aad6` | `lean/Rumoca/Prelude.lean` | `ci.sh` (exports a one-state model and compares the prelude byte for byte) |
-| rumoca CLI | `rumoca 0.10.3`, sha256 `b02ebde7bb201e4b1897bef0da3369a8cbfa7ab73e9b1083e0c544308d9c4e36` (`~/.cargo/bin/rumoca`, env `DYNACERT_RUMOCA_CLI`) | `scripts/ci.sh`, `Dockerfile` | `ci.sh` (version) |
-| rumoca Python binding | `rumoca==0.10.3` (PyPI) | `Dockerfile` | `ci.sh` (installed version) |
+| rumoca (CLI and Python binding) | release `0.11.1` (`RUMOCA_VERSION`); CLI `rumoca-linux-x86_64` from the GitHub release, sha256 `c3ab50efac53c59594b01c4a6e8e4f116fe56678626b9a22c418a245852b36e6`; binding `rumoca==0.11.1` from PyPI. Installed into `.rumoca/0.11.1/` by `python -m dynacert.claim.rumoca_env install` (env `DYNACERT_RUMOCA_HOME`, or `DYNACERT_RUMOCA` and `PYTHONPATH`) | `python/dynacert/claim/rumoca_env.py`, `scripts/ci.sh` (sha256) | `ci.sh` (CLI and binding version, sha256 on Linux x86_64) |
+| rumoca templates | this repository, `rumoca-targets/` (`lean_dae`, `sympy_dae`, `dynacert_sem`; env `DYNACERT_TARGETS`); `lean_dae/` `prelude.lean.jinja` renders `Rumoca/Prelude.lean` with sha256 `c1c16d3a40c1d14528fa529e390743f6a04a3a9c6ea1e88471c4a4de4941aad6` | `lean/Rumoca/Prelude.lean` | `ci.sh` (exports a one-state model and compares the prelude byte for byte) |
 | Python | 3.12; numpy 1.26.4, scipy 1.15.1, sympy 1.13.3, cvxpy 1.6.0, matplotlib 3.10.1, casadi 3.7.2, jsonschema 4.23.0, pytest 7.4.4 | `Dockerfile` (`pyproject.toml` lists the packages unpinned) | — |
 
-### Which rumoca commit each binary is
+### Which rumoca commit the release is
 
-Neither binary embeds its git commit; the commits below come from the binaries' timestamps
-against the reflogs of the checkouts under `../rumoca/` (2026-11-11).
-
-- **`rumoca-dynacert-pinned` (0.10.1)**: built 2026-10-19 17:42 from the `rumoca-dynacert`
-  checkout (its source paths are embedded in the binary), branch `dynacert-lean`. That branch's
-  head, `36cf1a10f` "lean-dae/sympy-dae: functions, slices, fill and array power" (on top of
-  `f4dcc8270` "Apply nested redeclares and constrainedby modifiers…"), was committed one minute
-  later, 17:43, so the binary is that commit's tree. The commits are on the user's machine only:
-  not on `origin` (CogniPilot/rumoca) or `fork` (micahkc/rumoca) yet. The same checkout is now
-  at `a3a96a7bf` (branch `dynacert-physical-structure`, physical declaration facts and connect
-  provenance), which is newer than the binary; the pinned binary was not rebuilt from it.
-- **`~/.cargo/bin/rumoca` (0.10.3)**: built 2026-10-14 10:43 from `../rumoca/rumoca-upstream-main`,
-  whose HEAD had fast-forwarded to upstream main `c15dc7518` "Preserve array when ownership and
-  certified event coordinates (#433)" at 10:38 (still its HEAD). This binary cannot load
-  DynaCert's `lean_dae` templates (its `target.toml` parser rejects them), so it is only for
-  simulation and the other targets.
-
-To pin rumoca by commit instead of by binary, push `dynacert-lean` (or the current DynaCert
-branch) to a public remote, then replace the two `COPY` lines in the Dockerfile with a
-`cargo install --git … --rev …` stage using the repository's `rust-toolchain.toml`
-(`nightly-2026-02-27`).
+rumoca 0.11.1 (tag `v0.11.1` of CogniPilot/rumoca) is the first release with what DynaCert 2
+needs from rumoca: physical declaration facts, `Model.provenance()` and `each = "function"`
+target files (CogniPilot/rumoca#897, docs/rumoca-dynacert-v2.md). DynaCert 1 used a locally
+built 0.10.1 binary and the 0.10.3 release; DynaCert 2 uses neither.
 
 ## Rebuilding
 
 ### On the development machine
 
 ```sh
-scripts/ci.sh                  # Lean library + axiom check, audit, certificates, pytest, rumoca pins
-scripts/ci.sh --skip-certs     # without rebuilding certs/Certs in Lean
+scripts/ci.sh                  # Lean library + axiom check, pytest, rumoca pins
+scripts/ci.sh --skip-lean      # without the Lean library build
 ```
 
 Every Lean call goes through `scripts/lean-capped.sh` (machine-wide `flock` plus an 8 GB
@@ -66,21 +47,17 @@ of wall time, peak resident set 6.5 GB under the cap with 3 threads. The axiom c
 ### Docker
 
 The image pins Lean through elan and `lean-toolchain`, Mathlib and gnc_lean through the lake
-manifest, Python packages by version, and rumoca by binary (sha256-checked at build time). The
-rumoca binaries come from the build context because the Lean-target commits are not public:
+manifest, Python packages by version, and rumoca by release: it runs
+`rumoca_env.py install`, which downloads the pinned CLI and binding (`ci.sh` checks the CLI's
+sha256).
 
 ```sh
-mkdir -p .docker-stage/rumoca
-cp ../rumoca/lean_target/rumoca-dynacert-pinned ~/.cargo/bin/rumoca .docker-stage/rumoca/
-cp -r ../rumoca/rumoca-dynacert/examples/codegen .docker-stage/rumoca/targets
 docker build --target deps -t dynacert2:deps .     # downloads only (toolchain, Mathlib cache)
 flock ~/.cache/dynacert-lean.lock docker build --memory 8g --memory-swap 8g -t dynacert2 .
 docker run --rm --memory 8g dynacert2            # runs scripts/ci.sh
 ```
 
-`.docker-stage/` is git-ignored; `.dockerignore` keeps `.lake/` and caches out of the context.
+`.dockerignore` keeps `.lake/`, `.rumoca/` and caches out of the context.
 Inside the container `scripts/lean-capped.sh` has no systemd user session and falls back to the
-lock plus the container's own memory limit, so pass `--memory`. The binaries are dynamically
-linked against glibc, liblzma, libudev and libcap and the base image is Ubuntu 24.04 like the
-development machine. The tests that need DynaCert 1's certificates (`../dynacert`) skip inside
-the image.
+lock plus the container's own memory limit, so pass `--memory`. The base image is Ubuntu 24.04
+like the development machine.

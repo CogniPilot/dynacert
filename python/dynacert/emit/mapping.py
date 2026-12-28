@@ -16,7 +16,26 @@ import sympy as sp
 
 from ..claim.problem import Problem
 from .expr import symbols
-from .handbuilt import param_values
+
+
+def _frac(x) -> Fraction:
+    x = sp.nsimplify(sp.sympify(x), rational=True)
+    if not x.is_Rational:
+        raise ValueError(f"not a rational constant: {x}")
+    return Fraction(int(x.p), int(x.q))
+
+
+def param_values(model) -> dict[str, Fraction]:
+    """Parameter name -> exact value of its binding (bindings may use other parameters)."""
+    vals = {v.symbol: sp.sympify(v.binding) for v in model.params
+            if v.binding is not None and v.scalar}
+    for _ in range(len(vals) + 1):
+        new = {s: sp.nsimplify(sp.sympify(b).xreplace(vals), rational=True)
+               for s, b in vals.items()}
+        if new == vals:
+            break
+        vals = new
+    return {v.name: _frac(vals[v.symbol]) for v in model.params if v.symbol in vals}
 
 
 def _local(name: str, prefix: str) -> str:

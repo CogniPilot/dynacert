@@ -1,19 +1,24 @@
 # Benchmarks: ARCH-COMP comparison (Q4) and kernel-check scaling (Q3)
 
-Two benchmark packages, both run locally (no hosted CI). Both use DynaCert 1
-(`../dynacert`) read-only as the reference implementation, because the 2.0 emitters do not
-exist yet: its Python package is imported from `../dynacert/python` with
-`DYNACERT_TIMINGS=0` (nothing is appended to `../dynacert/bench/timings.jsonl`), its `.lake`
-oleans are put on `LEAN_PATH`, and nothing is written under `../dynacert`.
+Two benchmark packages, both run locally (no hosted CI). Both now run on DynaCert 2 (this
+checkout, `python/dynacert`, with the pinned rumoca of `dynacert.claim.rumoca_env`); neither
+needs a DynaCert 1 checkout.
+
+**The results on this page are from the 2026-11 runs, which used DynaCert 1 (`../dynacert`) as
+the implementation** (its LMI search, Lean emitter and Lean library), because the 2.0 emitters
+did not exist yet. DynaCert 2's search is the same code (`docs/methods.md`: exact match on every
+DynaCert 1 certificate), so the search columns carry over; the kernel columns do not (different
+emitter). `results.json` / `results.md` / `scaling.png` are those runs' until the scripts are
+rerun.
 
 ## D10: ARCH-COMP AFF comparison (`benchmarks/arch/`)
 
 | file | role |
 |---|---|
-| `spaceex.py` | `LinearModel` (`x' = (A0 + sum theta_i A_i) x + B u + c`, `y = C x`, boxes for `x(0)`, `u(t)`, `theta`) to SpaceEx XML + `.cfg` (ARCH AFF style: `core_component` plus a `system` network; constant parameters `dynamics="const"` bounded in `initially`, time-varying ones and inputs bounded by the invariant, outputs as invariant equalities). `parse_xml` reads that subset back, and the published ARCH files. `affine_from_vertices` turns DynaCert 1 polytope vertices into the affine form. |
+| `spaceex.py` | `LinearModel` (`x' = (A0 + sum theta_i A_i) x + B u + c`, `y = C x`, boxes for `x(0)`, `u(t)`, `theta`) to SpaceEx XML + `.cfg` (ARCH AFF style: `core_component` plus a `system` network; constant parameters `dynamics="const"` bounded in `initially`, time-varying ones and inputs bounded by the invariant, outputs as invariant equalities). `parse_xml` reads that subset back, and the published ARCH files. `affine_from_vertices` turns polytope vertices into the affine form. |
 | `fetch.py` | downloads CORA (GitHub release `v2026.1.0`) into `tools/CORA`, the git-LFS matrices (`build.mat`, `iss.mat`, `heat5.mat`) into `tools/data`, copies the published SpaceEx files to `models/published/`, and writes `models/*.xml/.cfg` with the exporter. `--julia` instantiates `tools/jl`. |
 | `benchmarks.py` | the benchmark set: model, initial/input sets, horizon, compared output. |
-| `dc1.py` | DynaCert 1 as model source (certified linear examples via `pipeline.linear_problem`) and as bound (`methods/lti` search). |
+| `dynacert_lmi.py` | DynaCert 2 as model source (converted examples, `examples/converted/<name>`, loaded by `dynacert.frontend` and turned into the lmi method's linear problem) and as bound (the lmi method's exact bound; `methods/search/lti` for the ARCH models). |
 | `cora_run.m`, `jr_run.jl` | the tool drivers; each reads `work/<name>.json` and writes `work/<name>.{cora,jr}.json`. |
 | `run.py` | the one script: one MATLAB batch, one Julia process, then DynaCert, then `results.{json,md}`. |
 
@@ -39,10 +44,10 @@ package; settings follow the ARCH reports and CORA's `examples/ARCHcompetition/l
 | HEAT01 | 125 | none | 40 | sup centre temperature | <= 0.10369885 + 1e-4 |
 | PLAN01 | 9 | u in [-9, 1]; A switches arbitrarily between two matrices | 20 | sup -x1 | x1 >= -50 (ARCH: to T = 50 and beyond) |
 
-Own models (DynaCert 1 certified examples, `../dynacert/certs/Certs/<name>`): `ClosedLoop`
+Own models (converted examples, `examples/converted/<name>`; `--no-examples` leaves them out): `ClosedLoop`
 (n = 2), `TrainCouplerForce` (n = 4, output `F_c`), `CartRingUncertain` (n = 8, 4 constant
 uncertain frictions, 16 vertices). Their certificate coordinates, disturbance bounds and output
-rows come from DynaCert 1's `linear_problem`; the horizon is `10 / decay rate`.
+rows come from the lmi method's `linear_problem`; the horizon is `10 / decay rate`.
 
 ### What is compared
 
@@ -54,11 +59,12 @@ rows come from DynaCert 1's `linear_problem`; the horizon is `10 / decay rate`.
   ARCH JuliaReach setup), or `ASB07` on the interval-matrix hull of the parameter set.
   Times are the reach call only: CORA tic/toc, JuliaReach the second (warm) solve; the first
   solve (with compilation) is in `results.json` as `time_first_s`.
-* DynaCert: the invariant ellipsoid of DynaCert 1's `lmi` method, an output bound for all
+* DynaCert: the invariant ellipsoid of the `lmi` method, an output bound for all
   `t >= 0` and every input signal in the box. ARCH inputs are not centred at 0, so the search
   runs on the deviation from the equilibrium of the centre input and adds `C x_e` (for PLAN01,
   whose two matrices have different equilibria, the input box is widened to `|u| <= 9`). For
-  the DynaCert 1 models, the bound is the kernel-checked one from the certificate sidecar.
+  the own models, the bound is the lmi method's exact bound (in the 2026-11 run: the
+  kernel-checked one from DynaCert 1's certificate sidecar; `dynacert prove` checks it now).
   The DynaCert time is the search with exact rounding and the rational PSD witnesses (what the
   Lean kernel later checks), without Lean. Where the exact search does not finish, the same
   bound from the floating-point SDP alone is shown, labelled "float SDP only": it is not a
@@ -121,8 +127,8 @@ uses fixed steps.
 
 | file | role |
 |---|---|
-| `family.py` | the synthetic family as DynaCert 1 annotated Modelica: `chain(N)` (N carts in a line, PD to station, coupling springs, one gust on the last cart; n = 2N, one vertex; `stiffness_spread` sets the conditioning) and `ring(N, k)` (N identical carts on a closed track, first k frictions uncertain in [0.5, 1.5], 2^k vertices, a gust per cart; k = N is dihedral-symmetric). |
-| `run.py` | per case: rumoca export (DynaCert 1's pinned binary), `linear_problem`, `lti_search` (SDP + exact rounding + PSD witnesses; symmetry reduction on/off), `emit_spec`/`emit_cert`, then `lean -o` of `Model`, `Spec`, `Cert` in `work/<case>/` with DynaCert 1's `LEAN_PATH`, plus a baseline file with only `Cert.lean`'s imports. Every Lean call goes through `scripts/lean-capped.sh -m 8G`, with `timeout` and `/usr/bin/time -v` inside the lock (so lock waits are not timed) and Lean's `-Dprofiler=true` cumulative profile. |
+| `family.py` | the synthetic family, each member a plant plus its spec model (`<name>Spec`: `DynaCert.Assume` gusts and frictions, `DynaCert.Guarantee.Bound` station errors): `chain(N)` (N carts in a line, PD to station, coupling springs, one gust on the last cart; n = 2N, one vertex; `stiffness_spread` sets the conditioning) and `ring(N, k)` (N identical carts on a closed track, first k frictions uncertain in [0.5, 1.5], 2^k vertices, a gust per cart; k = N is dihedral-symmetric). |
+| `run.py` | per case: `dynacert.frontend.load` and `claim.build` (export), the lmi method's search (SDP + exact rounding + PSD witnesses; symmetry reduction on/off), `dynacert.emit` (Spec and Cert as one file, `work/<case>/Cert.lean`), then `lean` on it against DynaCert 2's built `lean/` library, plus a baseline file with only its imports. The lmi emitter does not emit polytopic certificates yet, so ring cases stop after the search (status `search-only`, no kernel time). Every Lean call goes through `scripts/lean-capped.sh -m 8G`, with `timeout` and `/usr/bin/time -v` inside the lock (so lock waits are not timed) and Lean's `-Dprofiler=true` cumulative profile. |
 | `plot.py` | `scaling.png` / `scaling.pdf` from `results.json`. |
 
     /usr/bin/python3 benchmarks/scaling/run.py              # all sweeps; finished cases cached
@@ -132,11 +138,11 @@ uses fixed steps.
 Sweeps: `chain` (n = 2..64), `vertices` (ring of 6, k = 0..6, no reduction), `ring-sym` and
 `ring-nosym` (ring of N with all N frictions uncertain, N = 3..8, reduction on / off). A sweep
 stops at the first case whose kernel check exceeds 600 s or the 8 GB cap: that case is the
-scaling limit. Measured per case: export, search, emit, `Model+Spec` and `Cert` compile time,
+scaling limit. Measured per case: export, search, emit, `Cert` check time,
 baseline (imports only), peak RSS, `Cert.lean` bytes, witness count, non-zeros and denominator
 sizes, and the Lean profile (`type checking` is the kernel).
 
-### Results (2026-11-11, `benchmarks/scaling/results.json`, `scaling.png` / `scaling.pdf`)
+### Results (2026-11-11, DynaCert 1; `benchmarks/scaling/results.json`, `scaling.png` / `scaling.pdf`)
 
 Kernel = wall time of `lean -o Cert.lean` (elaboration plus kernel; the imports alone take
 3-5 s). RSS is `/usr/bin/time`'s peak and includes Mathlib's mmapped oleans (about 6.1 GB

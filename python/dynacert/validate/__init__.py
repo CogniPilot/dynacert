@@ -30,7 +30,6 @@ from dataclasses import dataclass, field
 from fractions import Fraction
 from pathlib import Path
 
-import numpy as np
 
 from ..spec import sets as S
 from ..verdict import Margin, margin
@@ -107,18 +106,6 @@ def tightest(kind: str, entry) -> tuple[Fraction | None, str | None]:
     return (max if kind == "lower" else min)(items, key=lambda it: it[0])
 
 
-def cert_dir(spec) -> Path | None:
-    """`<checkout>/certs/Certs/<spec model>` if the spec source lies in a DynaCert 2 checkout
-    (an ancestor with pyproject.toml and lean/), else None."""
-    if not spec.source:
-        return None
-    here = Path(spec.source).resolve()
-    for d in here.parents:
-        if (d / "pyproject.toml").is_file() and (d / "lean").is_dir():
-            return d / "certs" / "Certs" / spec.model
-    return None
-
-
 def _slug(s: str) -> str:
     return re.sub(r"[^A-Za-z0-9_.-]+", "_", s)
 
@@ -138,10 +125,9 @@ def run(problem, *, kept: dict | None = None, n: int = 200, seed: int = 0,
     its binding and the plant source are available).
 
     Files (MA-HS-CSV, each with a JSON sidecar): counterexamples go to `out_dir`, and the first
-    `samples` Monte Carlo runs to `runs_dir/sample_<k>.csv` (for the report). Defaults: the
-    spec's certificate directory `<checkout>/certs/Certs/<spec model>/` (`counterexamples/` and
-    `runs/`) when the spec source lies in a DynaCert 2 checkout; else a temporary directory for
-    counterexamples and no sample runs."""
+    `samples` Monte Carlo runs to `runs_dir/sample_<k>.csv` (for the report). Without them, a
+    temporary directory for counterexamples and no sample runs (`dynacert validate -o OUT`
+    passes `OUT/backend/counterexamples` and `OUT/backend/runs`)."""
     t_start = time.time()
     deadline = None if budget_s is None else t_start + float(budget_s)
     unknown = set(methods) - set(METHODS)
@@ -231,10 +217,8 @@ def run(problem, *, kept: dict | None = None, n: int = 200, seed: int = 0,
             notes_all.append(f"falsify: rumoca's default solver failed on {len(fbe.fallbacks)} "
                              f"runs (first: {fbe.fallbacks[0][1]}); re-solved with rk-like")
 
-    cdir = cert_dir(spec)
-    out_path = Path(out_dir) if out_dir is not None else (
-        cdir / "counterexamples" if cdir else None)
-    rdir = Path(runs_dir) if runs_dir is not None else (cdir / "runs" if cdir else None)
+    out_path = Path(out_dir) if out_dir is not None else None
+    rdir = Path(runs_dir) if runs_dir is not None else None
     ycols = {g.id: f"{g.name}.u" for g in gs}
     if rdir is not None and samples and sample_runs:
         rdir.mkdir(parents=True, exist_ok=True)

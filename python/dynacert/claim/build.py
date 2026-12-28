@@ -35,7 +35,6 @@ reading that export, and everything else stays.
 
 from __future__ import annotations
 
-import itertools
 import os
 import re
 from dataclasses import dataclass, field
@@ -74,8 +73,6 @@ class Claim:
 
 # ---- helpers ---------------------------------------------------------------------------------
 
-def _elem(name, idx):
-    return name if not idx else f"{name}[{','.join(map(str, idx))}]"
 
 
 def _is_rational(v) -> bool:
@@ -221,7 +218,7 @@ class _Ctx:
     def _lone(self, e):
         """The element name when `e` is a lone variable reference."""
         r = rd._ref(e)
-        return _elem(*r) if r else None
+        return rd._elem(*r) if r else None
 
     def _der_of(self, e):
         if e[0] == "call" and e[1] == "der" and len(e[2]) == 1:
@@ -353,7 +350,7 @@ class _Ctx:
             r = rd._ref(e)
             if r is None:
                 raise ClaimError(f"non-constant subscript in {rd.show_plain(e)}")
-            return self.name_expr(_elem(*r))
+            return self.name_expr(rd._elem(*r))
         if k == "un":
             a = self.expr(e[2])
             if e[1] == "+":

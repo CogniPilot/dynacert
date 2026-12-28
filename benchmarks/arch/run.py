@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """ARCH-COMP AFF comparison (evaluation question Q4): each benchmark in CORA and JuliaReach,
-and DynaCert 1's LMI bound where it applies; results in results.json and results.md.
+and DynaCert's LMI bound where it applies; results in results.json and results.md.
 
     /usr/bin/python3 benchmarks/arch/run.py                 # everything
     /usr/bin/python3 benchmarks/arch/run.py --tools cora    # one tool (cora, jr, dynacert)
@@ -11,9 +11,8 @@ benchmark's model is read back from its SpaceEx XML (``spaceex.parse_xml``), wri
 work/<name>.json, and handed to one MATLAB batch (``cora_run.m``) and one Julia run
 (``jr_run.jl``), so the tool startup is paid once. Tool times are the reach call only (CORA
 tic/toc; JuliaReach the second, warm solve). DynaCert's bound is the infinite-horizon peak
-bound of the invariant ellipsoid (DynaCert 1 ``methods/lti``), computed in a child process
-with a timeout; for the DynaCert 1 models it is the kernel-checked bound from the certificate
-sidecar, and the search is rerun only for its time.
+bound of the invariant ellipsoid (``dynacert.methods.search.lti``, ``dynacert_lmi.py``),
+computed in a child process with a timeout.
 
 What is compared: the tools bound the output over [0, T]; DynaCert bounds it for all t >= 0
 (and over every input signal in the box, time-varying). A DynaCert bound can only be larger.
@@ -116,15 +115,10 @@ def _read(p: Path, tool: str) -> dict:
 
 def dynacert_one(name: str, float_only: bool = False) -> dict:
     b = next(x for x in bm.all_benches() if x.name == name)
-    import dc1
+    import dynacert_lmi
     if float_only:
-        return dc1.float_bound(b.model, b.output)
-    r = dc1.lmi_bound(b.model, b.output)
-    if b.source == "DynaCert 1":
-        r["searched_bound"] = r.get("sup")
-        r["certified"] = b.dynacert["certified"]
-        r["theorem"] = b.dynacert["theorem"]
-    return r
+        return dynacert_lmi.float_bound(b.model, b.output)
+    return dynacert_lmi.lmi_bound(b.model, b.output)
 
 
 def _child(args: list[str], timeout: int) -> dict:
@@ -150,7 +144,7 @@ def run_dynacert(names: list[str]) -> dict:
             continue
         t = time.perf_counter()
         res = _child(["--dynacert-one", n], DYNACERT_TIMEOUT_S)
-        if res.get("status") != "ok" and b.source != "DynaCert 1":
+        if res.get("status") != "ok":
             fl = _child(["--dynacert-one", n, "--float-only"], DYNACERT_TIMEOUT_S)
             res["float"] = fl
         res["tool"] = "DynaCert"
@@ -164,8 +158,6 @@ def _bound_of(b: bm.Bench, r: dict):
     if r.get("tool") == "DynaCert":
         if r.get("status") != "ok":
             return None
-        if "certified" in r:
-            return r["certified"]
         return max(abs(r["sup"]), abs(r["inf"])) if b.quantity == "maxabs" else r["sup"]
     return r.get("bound") if r.get("status") == "ok" else None
 
@@ -193,8 +185,7 @@ def write_tables(benches, res):
          "",
          "Bound: sup of the quantity over [0, T] (CORA, JuliaReach) and over all t >= 0 "
          "(DynaCert, invariant ellipsoid). Time: reach call (CORA), warm solve (JuliaReach), "
-         "LMI search with exact rounding (DynaCert, no Lean; for DynaCert 1 models the bound "
-         "is the kernel-checked certificate's).",
+         "LMI search with exact rounding (DynaCert, no Lean).",
          "",
          "| benchmark | n | m | T | quantity | CORA bound | CORA s | JuliaReach bound | JR s | "
          "DynaCert bound | DynaCert s | spec |",
@@ -254,7 +245,8 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", nargs="*")
     ap.add_argument("--tools", nargs="*", default=["cora", "jr", "dynacert"])
-    ap.add_argument("--no-dc1", action="store_true", help="skip the DynaCert 1 models")
+    ap.add_argument("--no-examples", action="store_true",
+                    help="skip the DynaCert examples (examples/converted)")
     ap.add_argument("--dynacert-one", help=argparse.SUPPRESS)
     ap.add_argument("--float-only", action="store_true", help=argparse.SUPPRESS)
     a = ap.parse_args(argv)
@@ -262,7 +254,7 @@ def main(argv=None):
         print(json.dumps(dynacert_one(a.dynacert_one, a.float_only)))
         return 0
     WORK.mkdir(exist_ok=True)
-    benches = bm.all_benches(include_dc1=not a.no_dc1)
+    benches = bm.all_benches(include_examples=not a.no_examples)
     sel = [b for b in benches if not a.only or b.name in a.only]
     for b in sel:
         bm.write_json(b, WORK / f"{b.name}.json")

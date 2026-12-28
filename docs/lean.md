@@ -1,8 +1,8 @@
 # The Lean library and the certificate audit
 
-`lean/` is the Lean project: the proved-once DynaCert library (`lean/Dynacert/`), rumoca's shared
-modules (`lean/Rumoca/`), and the `Certs` library for generated certificates
-(`certs/Certs/<Model>/*.lean`, built from `lean/` with `srcDir = "../certs"`). Pins (Lean
+`lean/` is the Lean project: the proved-once DynaCert library (`lean/Dynacert/`) and rumoca's
+shared modules (`lean/Rumoca/`). Generated certificates are not in it: `dynacert prove -o OUT`
+writes each as a standalone lake project that requires this library. Pins (Lean
 v4.29.1, Mathlib `5e932f97`, gnc_lean `0c01537b`) are in `lean/lakefile.toml` and
 `lean/lake-manifest.json`; see [reproducibility.md](reproducibility.md).
 
@@ -11,7 +11,6 @@ Build (always through the cap; never a bare `lake build`):
 ```sh
 cd lean
 LEAN_NUM_THREADS=3 ../scripts/lean-capped.sh lake build Dynacert Rumoca
-LEAN_NUM_THREADS=3 ../scripts/lean-capped.sh lake build Certs.ClosedLoopTracking.Cert   # one model
 ```
 
 `LEAN_NUM_THREADS` bounds how many Lean processes lake runs at once. Lake's default (one per
@@ -65,13 +64,12 @@ command checks only; every other file in a certificate directory (`Cert.lean`, `
 `*Link.lean`, `SectorM*`, `ComposeM*`, `FunnelSeg*`, …) gets all checks.
 
 ```sh
-scripts/audit_cert.py certs/                 # pass/fail, legacy tactics as warnings
-scripts/audit_cert.py --strict certs/        # legacy tactics are errors (DynaCert 2 target)
-scripts/audit_cert.py --json certs/X/Cert.lean
+scripts/audit_cert.py OUT/Spec.lean OUT/Cert.lean      # pass/fail
+scripts/audit_cert.py --json OUT/Cert.lean             # machine-readable report
+scripts/audit_cert.py --allow-native OUT/Cert.lean     # accept native_decide (--check native)
 ```
 
-Exit status 0 pass, 1 errors, 2 usage. Result on DynaCert 1's `certs/Certs` (72 models, 317
-files): **0 errors**, 2717 legacy-tactic warnings. `--strict` fails them, by design.
+Exit status 0 pass, 1 errors, 2 usage. `dynacert prove` runs it on every certificate it builds.
 
 ### Forbidden everywhere (error)
 
@@ -144,32 +142,30 @@ definition is library application), (c) declared in this file or in a `Certs.*` 
 or (d) a hypothesis bound in this file (or a projection of one, `hp.1`). Anything else is an
 error. Extend the registry deliberately, in the script.
 
-**Legacy** (warning; error under `--strict`). DynaCert 1's generated proofs use tactics that
-search: they are kernel-checked like everything else, so they don't weaken soundness, but they
-make the generated proof depend on heuristics rather than on data plus library wiring.
+**Search tactics** (error). Tactics that search for a proof: kernel-checked like everything
+else, so they would not weaken soundness, but they make a proof depend on heuristics rather than
+on data plus library wiring. DynaCert 1's generated proofs used them (1407 bare `simp [..]`, 754
+`linarith`, 369 `simpa`, …); DynaCert 2's emitters do not, and the audit refuses them:
 
-| Tactic | Uses in DynaCert 1 | Why legacy |
-|---|---|---|
-| `simp [..]` without `only` | 1407 | global simp set |
-| `linarith` | 754 | Fourier–Motzkin certificate search |
-| `simpa` | 369 | global simp set |
-| `simp_all`, `field_simp` | 72 each | global simp set |
-| `nlinarith` | 25 | products-of-hypotheses search |
-| `first` | 17 | backtracking over alternatives |
-| `positivity` | 1 | syntactic search for a positivity proof |
+| Tactic | Why |
+|---|---|
+| `simp [..]` without `only`, `simpa`, `simp_all`, `field_simp` | global simp set |
+| `linarith` | Fourier–Motzkin certificate search |
+| `nlinarith` | products-of-hypotheses search |
+| `first` | backtracking over alternatives |
+| `positivity` | syntactic search for a positivity proof |
 
-DynaCert 2 emitters should pass `--strict`. Everything else (`aesop`, `tauto`, `polyrith`,
-`exact?`, `grind`, `bound`, `gcongr`, `decide` without `+kernel`, …) is an error.
+Everything else outside the core list (`aesop`, `tauto`, `polyrith`, `exact?`, `grind`,
+`bound`, `gcongr`, `decide` without `+kernel`, …) is an error too.
 
 ### Tests
 
-`python/tests/test_audit.py`: every DynaCert 1 file passes (skipped when `../dynacert/certs` is
-absent; set `DYNACERT1_CERTS`); planted `native_decide`, `sorry`, `admit`, `axiom foo : False`,
+`python/tests/test_audit.py`: a toy certificate passes; planted `native_decide`, `sorry`, `admit`, `axiom foo : False`,
 `aesop`, `decide +native`, bare `decide`, `debug.skipKernelTC`, an unregistered simp lemma,
 `#eval`, `macro`, `implemented_by`, `exact?`, `polyrith`, `tauto` inside a nested `by`,
 `Lean.ofReduceBool`, a weakened `certified` statement, a redefined `Spec.Claim` and a meta
-import are all flagged, both in a toy certificate and in a copy of DynaCert 1's `ClosedLoop`;
-comments and strings mentioning `sorry` are not.
+import are all flagged, and so is a search tactic (`linarith`); comments and strings mentioning
+`sorry` are not.
 
 Limits: the audit is a reviewer's aid next to the kernel and `#print axioms`, not a Lean
 parser. It finds tactic steps by layout (Lean's own rule: a step starts at the block's column),

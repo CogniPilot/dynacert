@@ -18,6 +18,7 @@ from dynacert import record  # noqa: E402
 from dynacert.record import check, core, stubs  # noqa: E402
 from dynacert.report import pdf, text as T  # noqa: E402
 from dynacert.spec import sets  # noqa: E402
+from closedloop_spec import closed_loop_spec  # noqa: E402
 
 FIX = Path(__file__).parent / "fixtures" / "ClosedLoop"
 
@@ -28,7 +29,7 @@ def rec(tmp_path):
     (tmp_path / "lean").mkdir()
     d = tmp_path / "ex"
     shutil.copytree(FIX, d)
-    s = stubs.read_spec(d / "ClosedLoopTracking.mo")
+    s = closed_loop_spec(d / "ClosedLoopTracking.mo")
     r = core.new(s, check.run(None, s, stubs.methods()), root=tmp_path)
     return record.apply_evidence(r, stubs.validate(s, n=3), n=3, seed=0, stub=True)
 
@@ -87,12 +88,16 @@ def test_latex_has_the_required_sections(rec):
 
 @pytest.mark.skipif(not shutil.which("pdflatex"), reason="pdflatex not installed")
 def test_pdf_with_runs(rec, tmp_path):
-    runs = tmp_path / "cert" / "runs"
+    """Sample runs where `dynacert validate -o OUT` writes them (OUT/backend/runs) are drawn."""
+    import numpy as np
+    from dynacert.validate import mahscsv
+    runs = tmp_path / "cert" / "backend" / "runs"
     runs.mkdir(parents=True)
-    (runs / "r1.csv").write_text('"time","e"\n0,0\n1,0.3\n2,-0.2\n')
+    t = np.linspace(0, 2, 21)
+    mahscsv.write(runs / "sample_1.csv", {"time": t, "plant.d": np.sin(t), "e.u": 0.3 * np.sin(t)})
     out = pdf.render(rec, tmp_path / "cert", tmp_path / "cert" / "report.pdf", keep_tex=True)
     assert out.read_bytes()[:4] == b"%PDF"
-    assert "runs.pdf" in (tmp_path / "cert" / "report.tex").read_text()
+    assert "mc_runs" in (tmp_path / "cert" / "report.tex").read_text()
 
 
 def test_pdf_without_latex(rec, tmp_path, monkeypatch):

@@ -6,5 +6,6 @@
 .pytest_cache
 build/
 out/
-# rumoca binaries are staged here deliberately (see Dockerfile header)
-!.docker-stage/rumoca
+# rumoca is installed inside the image (see Dockerfile), never copied from here
+.rumoca
+.docker-stage

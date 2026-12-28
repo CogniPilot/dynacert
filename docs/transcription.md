@@ -9,12 +9,17 @@ third-party models. Everything here is produced by two re-runnable scripts:
 | `benchmarks/differential/run.py` | `benchmarks/differential/results.{json,md}` | D9 differential testing |
 | `benchmarks/coverage/run.py` | `benchmarks/coverage/results.{json,md}` (third-party models) | D12 coverage |
 | `benchmarks/coverage/run.py --probes` | `benchmarks/coverage/results-probes.{json,md}` (one model per construct) | evidence item 1 |
-| `benchmarks/coverage/run.py --dynacert1` | `benchmarks/coverage/results-dynacert1.{json,md}` (DynaCert 1's examples) | baseline |
+| `benchmarks/coverage/run.py --examples` | `benchmarks/coverage/results-examples.{json,md}` (this repository's example plants) | baseline |
 
-Run them with `/usr/bin/python3` (it has the rumoca binding); `-j` caps the parallelism (at most 4)
-and every tool call has a timeout and an address-space cap. Test: `python/tests/test_differential.py`.
+Both scripts use DynaCert 2's pinned rumoca (`dynacert.claim.rumoca_env`: the 0.11.1 release
+CLI and Python binding, and this repository's `rumoca-targets/`), and default to this
+repository's `examples/` (spec models skipped). `-j` caps the parallelism (at most 4) and every
+tool call has a timeout and an address-space cap. Test: `python/tests/test_differential.py`.
 
-Tool versions (2026-11-11): rumoca 0.10.3 (`~/.cargo/bin/rumoca` and the Python binding, build
+**The results below are from the 2026-11 runs, before the switch to rumoca 0.11.1**, on DynaCert
+1's examples (`results-dynacert1.{json,md}` was written by the former `--dynacert1` option; the
+converted examples in `examples/converted/` are the same plants). They have not been regenerated
+with 0.11.1 yet. Tool versions of those runs (2026-11-11): rumoca 0.10.3 (`~/.cargo/bin/rumoca` and the Python binding, build
 `c15dc75`) for compile and simulate; the pinned Lean-target binary
 `../rumoca/lean_target/rumoca-dynacert-pinned` (rumoca 0.10.1) with the templates in
 `../rumoca/rumoca-dynacert/examples/codegen/{lean_dae,sympy_dae}` for the Lean and Python

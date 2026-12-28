@@ -3,14 +3,13 @@
 LaTeX (pdflatex) for the text and tables, matplotlib for the figures. Without pdflatex the same
 content goes into a plain matplotlib PDF, so a report always comes out.
 
-Simulated runs: any MA-HS-CSV file referenced as a counterexample in the record, and any
-`*.csv` under `<record dir>/runs/` (where validators may drop sample runs), is plotted with
-the guarantee's limit and kept bound.
+Simulated runs and the worst case (`OUT/backend/runs`, `OUT/backend/falsify`, written by
+`dynacert validate -o OUT`) are plotted by `report.plots` with the guarantee's limit and kept
+bound.
 """
 
 from __future__ import annotations
 
-import csv
 import shutil
 import subprocess
 import tempfile
@@ -18,6 +17,7 @@ from fractions import Fraction
 from pathlib import Path
 
 from . import text as T
+from .plots import _mpl
 
 VERDICT_COLOR = {"proved": "green!45!black", "violated": "red!70!black",
                  "undecided": "orange!80!black", "proved (native)": "teal!70!black",
@@ -33,11 +33,6 @@ CHECK_TEXT = {
 
 # ---- figures ---------------------------------------------------------------------------------
 
-def _mpl():
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-    return plt
 
 
 def bounds_figure(rec: dict, path: Path) -> Path | None:
@@ -84,7 +79,7 @@ def bounds_figure(rec: dict, path: Path) -> Path | None:
         ax.tick_params(labelsize=7)
         for s in ("left", "right", "top"):
             ax.spines[s].set_visible(False)
-    handles, labels = {}, []
+    handles = {}
     for ax in axes[:, 0]:
         for h, l in zip(*ax.get_legend_handles_labels()):
             handles.setdefault(l, h)
@@ -94,74 +89,6 @@ def bounds_figure(rec: dict, path: Path) -> Path | None:
     fig.savefig(path)
     plt.close(fig)
     return path
-
-
-def read_csv(path: Path) -> tuple[list[str], list[list[float]]]:
-    """MA-HS-CSV (header row, time first) as column names and columns."""
-    with open(path, newline="") as f:
-        rows = [r for r in csv.reader(f) if r and not r[0].startswith("#")]
-    head = [h.strip().strip('"') for h in rows[0]]
-    cols = [[] for _ in head]
-    for r in rows[1:]:
-        try:
-            vals = [float(v) for v in r]
-        except ValueError:
-            continue
-        for c, v in zip(cols, vals):
-            c.append(v)
-    return head, cols
-
-
-def runs_figure(rec: dict, record_dir: Path, path: Path) -> Path | None:
-    files = sorted((record_dir / "runs").glob("*.csv")) if (record_dir / "runs").is_dir() \
-        else []
-    cx = [(g, Path(g["evidence"]["counterexample"])) for g in rec["guarantees"]
-          if g["evidence"] and g["evidence"].get("counterexample")]
-    traces = []
-    for g in rec["guarantees"]:
-        for f in files:
-            traces.append((g, f, False))
-    for g, f in cx:
-        traces.append((g, f, True))
-    traces = [(g, f if f.is_absolute() else (_root(record_dir) / f), x) for g, f, x in traces]
-    traces = [t for t in traces if t[1].is_file()]
-    if not traces:
-        return None
-    plt = _mpl()
-    gs = [g for g in rec["guarantees"] if any(t[0] is g for t in traces)]
-    fig, axes = plt.subplots(len(gs), 1, figsize=(6.2, 2.2 * len(gs)), squeeze=False)
-    for ax, g in zip(axes[:, 0], gs):
-        for gg, f, is_cx in traces:
-            if gg is not g:
-                continue
-            head, cols = read_csv(f)
-            col = next((i for i, h in enumerate(head) if h in (g["name"], g["target"],
-                                                               f"{g['name']}.u")), None)
-            if col is None or col == 0:
-                continue
-            ax.plot(cols[0], cols[col], lw=1.4 if is_cx else 0.6,
-                    color="#d62728" if is_cx else "#7f7f7f", alpha=1 if is_cx else 0.5,
-                    label="counterexample" if is_cx else None)
-        L = float(Fraction(g["limit"]))
-        for v in ([L, -L] if g["kind"] == "Bound" else [L]):
-            ax.axhline(v, color="#d62728", lw=1, ls="--")
-        k = g["kept"]
-        if k:
-            b = float(Fraction(k["bound"]))
-            for v in ([b, -b] if g["kind"] == "Bound" else [b]):
-                ax.axhline(v, color="#1f77b4", lw=1, ls="-" if k["built"] else ":")
-        ax.set_title(f"{g['id']}: simulated {g['name']}(t)", fontsize=8, loc="left")
-        ax.tick_params(labelsize=7)
-        ax.set_xlabel("t", fontsize=7)
-    fig.tight_layout()
-    fig.savefig(path)
-    plt.close(fig)
-    return path
-
-
-def _root(record_dir: Path) -> Path:
-    from ..record.versions import repo_root
-    return repo_root(record_dir)
 
 
 # ---- LaTeX -----------------------------------------------------------------------------------
@@ -345,10 +272,6 @@ def render(rec: dict, record_dir: Path, out: Path, *, stale: list[str] = (),
                             "guarantee. Blue marks are the bounds the methods found (filled: "
                             "checked by Lean, hollow: not checked). The black cross is the worst "
                             "simulated run."))
-        f = runs_figure(rec, Path(record_dir), td / "runs.pdf")
-        if f:
-            figs.append((f, "Simulated runs (grey), counterexample (red), limit (dashed red), "
-                            "kept bound (blue; dotted when not built)."))
         from . import plots          # OUT/backend/{runs,falsify} (dynacert validate -o OUT)
         f = plots.runs_figure(rec, Path(record_dir), td / "mc_runs.png")
         if f:
