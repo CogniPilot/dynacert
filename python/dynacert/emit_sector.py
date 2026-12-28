@@ -127,6 +127,11 @@ def _lin_comb(target, divisors, gens):
     """Polynomial multipliers λₖ with target = Σ λₖ divisorₖ, by multivariate division with the
     leading generators first; raises if the remainder is not zero."""
     gens = list(dict.fromkeys(gens))
+    if not divisors or not gens:
+        # nothing to divide by (no algebraic equations), or only constants: `reduced` refuses
+        if sp.expand(target) != 0:
+            raise ValueError(f"identity is not a combination of the equations (remainder {target})")
+        return [sp.Integer(0)] * len(divisors)
     qs, r = sp.reduced(sp.expand(target), [sp.expand(d) for d in divisors], *gens, order="lex")
     if sp.expand(r) != 0:
         raise ValueError(f"identity is not a combination of the equations (remainder {r})")
@@ -248,7 +253,7 @@ def emit_link(ctx: Ctx) -> str:
     bh = [f"hb{i}" for i in range(len(ctx.params))]
     out += ["theorem pvals {p : Params} (hp : p.Bound) :",
             "    " + " ∧ ".join(ps) + " := by",
-            f"  obtain {_conj(bh)} := hp",
+            f"  {_obtain(bh, 'hp')}",
             "  refine " + _conj(["?_"] * len(ps)) + " <;> norm_num [" + ", ".join(bh) + "]", ""]
     ctx.pnames = pn
     # link: derivatives
@@ -265,7 +270,7 @@ def emit_link(ctx: Ctx) -> str:
         "    ContinuousOn (fun t => vec (x t)) (Icc 0 T) ∧",
         "    ∀ t ∈ Ico 0 T, HasDerivWithinAt (fun t => vec (x t))",
         "      (toReal A *ᵥ vec (x t) + toReal B *ᵥ sig (x t) (y t) (u t)) (Ici t) t := by",
-        f"  obtain {_conj(pn)} := pvals hp" if pn else "",
+        f"  {_obtain(pn, 'pvals hp')}" if pn else "",
         f"  obtain ⟨dx, {', '.join(hc)}, hder⟩ := h",
         "  refine ⟨?_, fun t ht => ?_⟩",
         "  · refine continuousOn_pi.mpr fun i => ?_",
@@ -315,6 +320,14 @@ def _conj(names):
     if not names:
         return "⟨⟩"
     return names[0] if len(names) == 1 else "⟨" + ", ".join(names) + "⟩"
+
+
+def _obtain(names, h: str) -> str:
+    """Destructure `h` into `names`. A lone name uses `have`: `obtain x := h` does not rename a
+    local hypothesis `h`, so `x` would be unbound."""
+    if len(names) == 1:
+        return f"have {names[0]} := {h}"
+    return f"obtain {_conj(names)} := {h}"
 
 
 def _der_eq(ctx, state_name) -> int:
@@ -375,8 +388,8 @@ def _init_lines(ctx) -> list[str]:
     return [
         "theorem init {p : Params} (hp : p.Bound) {s : States} (h0 : Initial p s) :",
         f"    vec s = 0 := by",
-        f"  obtain {_conj(_pvals(ctx)[0])} := pvals hp" if _pvals(ctx)[0] else "  skip",
-        f"  obtain {_conj(ih)} := h0",
+        f"  {_obtain(_pvals(ctx)[0], 'pvals hp')}" if _pvals(ctx)[0] else "  skip",
+        f"  {_obtain(ih, 'h0')}",
         "  funext i",
         f"  fin_cases i <;> simp [vec, {', '.join(ih)}]",
         "",
@@ -397,8 +410,8 @@ def _coord_lines(ctx) -> list[str]:
         out += [f"theorem coord{k} {{p : Params}} (hp : p.Bound) {{t : ℝ}} {{v : Inputs}}",
                 "    {s ds : States} {a : Algebraics} (hE : Equations t p v s ds a) :",
                 f"    {Rs(c.expr)} = {_q_expr(c.row, 'vec s')} := by",
-                f"  obtain {_conj(pn)} := pvals hp" if pn else "  skip",
-                f"  obtain {_conj(eh)} := hE",
+                f"  {_obtain(pn, 'pvals hp')}" if pn else "  skip",
+                f"  {_obtain(eh, 'hE')}",
                 f"  try simp only [{', '.join(pn)}] at {' '.join(eh)}" if pn else "  skip",
                 "  simp only [vec, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val]",
                 f"  linear_combination {lc}", ""]
@@ -456,11 +469,11 @@ def _facts_lines(ctx) -> list[str]:
            "    (hR : " + " ∧ ".join(_region_conj(ctx)) + ")",
            f"    (hw : {wb}) :" if wb else "    (hw : True) :",
            "    Facts (vec s) (sig s a v) := by",
-           f"  obtain {_conj(pn)} := pvals hp" if pn else "  skip",
-           f"  obtain {_conj(eh)} := hE",
+           f"  {_obtain(pn, 'pvals hp')}" if pn else "  skip",
+           f"  {_obtain(eh, 'hE')}",
            f"  try simp only [{', '.join(pn)}] at {' '.join(eh)}" if pn else "  skip",
-           f"  obtain {_conj(hR)} := hR",
-           f"  obtain {_conj(hw)} := hw" if hw else "  skip"]
+           f"  {_obtain(hR, 'hR')}",
+           f"  {_obtain(hw, 'hw')}" if hw else "  skip"]
     used = set()
     for j, ch in enumerate(sp_.channels):
         rule = ch.rule
@@ -469,7 +482,7 @@ def _facts_lines(ctx) -> list[str]:
         elif rule[0] in ("sinrem", "atan2rem", "prod_gain"):
             atoms = [rule[1]]
         else:
-            atoms = [f[1] for f in rule[1]]
+            atoms = [f[1] for f in rule[1] if f[0] != "lin"]
         for a in atoms:
             if id(a) not in used:
                 used.add(id(a))
@@ -631,8 +644,20 @@ def _fact_proof(ctx, j, ch, Rs) -> list[str]:
     # bounded: product of factors
     fs, bnds, haves = [], [], []
     for t, (fk, a) in enumerate(ch.rule[1]):
-        ai = k_atom[id(a)]
         nm = f"hf{t}"
+        if fk == "lin":                 # F = c0 + λ·coord, bounded by the region
+            F, (i, lam, c0) = a
+            e = Rs(F)
+            val = abs(c0) + abs(lam) * ctx.cert.region[i]
+            hr = f"(abs_le.mp hR{i}).1, (abs_le.mp hR{i}).2"
+            pr = f"abs_le.mpr ⟨by linarith [{hr}], by linarith [{hr}]⟩"
+            from .sector import up
+            val = up(val)
+            haves.append(f"    have {nm} : |{e}| ≤ {_r(val)} := {pr}")
+            fs.append(e)
+            bnds.append(nm)
+            continue
+        ai = k_atom[id(a)]
         if a.kind == "norm":
             s_ = a.lean_args["s"]
             h = a.lean_args["h"]
@@ -852,7 +877,7 @@ def _diss_lines(ctx, k, blocks, ifaces) -> list[str]:
            "`V̇ ≤ -α V + α c` along `ż = A z + B w`. -/",
            f"theorem diss (z : Fin {n} → ℝ) (w : Fin {M} → ℝ) (hF : Facts z w) :",
            "    V' z (toReal A *ᵥ z + toReal B *ᵥ w) ≤ -(α : ℝ) * V z + (α : ℝ) * level := by",
-           f"  obtain {_conj(fn)} := hF"]
+           f"  {_obtain(fn, 'hF')}"]
     for j, ch in enumerate(sp_.channels):
         if ch.kind == "sector":
             lo, hi = c.gains[j]

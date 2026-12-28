@@ -21,7 +21,7 @@ from fractions import Fraction
 
 from . import emit_lti as E
 from . import lean
-from .emit_lti import LINTERS, _c, _conj, _coord_expr, _fold, _lc, _lin, _param_hyps
+from .emit_lti import LINTERS, _c, _conj, _coord_expr, _fold, _lc, _lin, _obtain, _param_hyps
 from .lean import mat, q, vec
 
 
@@ -197,9 +197,9 @@ def emit_cert(spb, cert) -> str:
         "    " + " ∧\n    ".join(concl) + " := by",
     ]
     if pnames:
-        out.append(f"  obtain {_conj(pnames)} := hp")
+        out.append(f"  {_obtain(pnames, 'hp')}")
     if pb.n_eqs:
-        out.append(f"  obtain {_conj(eh)} := h")
+        out.append(f"  {_obtain(eh, 'h')}")
     out.append("  show " + " ∧\n    ".join(shown))
     hyps = " ".join(f"e{i}" for i in spb.if_eqs)
     out.append(f"  split_ifs at {hyps} ⊢ <;>")
@@ -252,8 +252,8 @@ def emit_cert(spb, cert) -> str:
                 f"      exact {_fold([cont_term(tm) for tm in c.terms], 'add')}"]
     out.append(f"  · obtain ⟨{', '.join(dh[s_] for s_ in pb.states)}, hE⟩ := hder t ht")
     if dr:
-        out.append(f"    obtain {_conj([rd[r.fld] for r in dr])} := hrder t ht")
-    out += [f"    obtain {_conj(sh)} := step hp hE",
+        out.append(f"    {_obtain([rd[r.fld] for r in dr], 'hrder t ht')}")
+    out += [f"    {_obtain(sh, 'step hp hE')}",
             "    rw [hasDerivWithinAt_pi]", "    intro i", "    fin_cases i"]
     zt = [_coord_expr(c, "t") for c in pb.coords]
     wt = [f"(u t).{d}" for d in pb.dists]
@@ -342,11 +342,11 @@ def emit_cert(spb, cert) -> str:
             f"    vec s v = fun i => ((({x0v} : Fin {n} → ℚ) i : ℚ) : ℝ) := by",
         ]
         if pnames:
-            out.append(f"  obtain {_conj(pnames)} := hp")
+            out.append(f"  {_obtain(pnames, 'hp')}")
         if pb.n_init:
-            out.append(f"  obtain {_conj(ih)} := h0")
+            out.append(f"  {_obtain(ih, 'h0')}")
         if rs:
-            out.append(f"  obtain {_conj(rh)} := hr0")
+            out.append(f"  {_obtain(rh, 'hr0')}")
         rw0 = ", ".join(peqs + lits + ih + rh)
         out += [
             "  funext i",
@@ -376,10 +376,10 @@ def emit_cert(spb, cert) -> str:
         ]
         if o.kind == "algebraic" and _lc(o.mult, eh):
             if pnames:
-                out.append(f"  obtain {_conj(pnames)} := hp")
+                out.append(f"  {_obtain(pnames, 'hp')}")
             out.append("  obtain ⟨dx, hder⟩ := h")
             out.append(f"  have hE := (hder{'.2' * nst} t ht){'.2' * nst}")
-            out.append(f"  obtain {_conj(eh)} := hE")
+            out.append(f"  {_obtain(eh, 'hE')}")
             if rewrite:
                 out.append(f"  try simp only [{rewrite}] at {' '.join(eh)}")
         lc = _lc(o.mult, eh)
@@ -474,10 +474,10 @@ def _switched_output(spb, k, o, sb, phyp, pnames, eh, rewrite, zt, n, nst) -> li
             f"  rw [od{r}] at ob{r}",
         ]
     if pnames:
-        out.append(f"  obtain {_conj(pnames)} := hp")
+        out.append(f"  {_obtain(pnames, 'hp')}")
     out += ["  obtain ⟨dx, hder⟩ := h",
             f"  have hE := (hder{'.2' * nst} t ht){'.2' * nst}",
-            f"  obtain {_conj(eh)} := hE"]
+            f"  {_obtain(eh, 'hE')}"]
     hyps = " ".join(f"e{i}" for i in spb.if_eqs)
     out.append(f"  split_ifs at {hyps} <;>")
     if rewrite:

@@ -47,6 +47,7 @@ stay symbolic). Two forms of the dynamics are used:
 | `quaternion` | `q̇ = Ω q`, Ω skew | none | report-only |
 | `se3` | `ṗ = R u`, `Ṙ = R·skew(ω)` | none (gnc has SE₂(3)) | report-only |
 | `integrator` | a state that no derivative reads | none | report-only |
+| `symmetry` | signed permutations `G` with `G Aᵢ Gᵀ = A_π(i)`, `G B = B G_w`, on the linear problem's vertices (docs/symmetry.md) | `Dynacert.PSDWitness.ofVertex` | proved; used by polytopic `lmi` and `switched` |
 
 Array states (`Real R[3,3]`, `Real p[3]`) are detected directly, since rumoca keeps arrays in
 both targets. Scalar states named like `R11 … R33` or `p_x, p_y, p_z` are grouped by name.

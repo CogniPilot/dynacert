@@ -1,0 +1,56 @@
+{
+ "model": "TwoAxisTiltHeave",
+ "certificates": [
+  {
+   "method": "compose",
+   "theorem": "TwoAxisTiltHeave.ComposeCert.certified",
+   "file": "ComposeCert.lean",
+   "sidecar": "compose.json",
+   "bounds": {
+    "z": "49/800",
+    "t1": "21903/1000000",
+    "t2": "21903/1000000"
+   },
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "source_hash": "e26e64008f4c2bdf7f1cedd60add9f85501c1cd390b5e5df50d902b7c8461e95",
+   "time": "2026-11-07T22:54:03"
+  },
+  {
+   "method": "sector",
+   "theorem": "TwoAxisTiltHeave.SectorCert.certified",
+   "file": "SectorCert.lean",
+   "sidecar": "sector.json",
+   "bounds": {
+    "z": "49/800",
+    "t1": "21903/1000000",
+    "t2": "21903/1000000"
+   },
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "source_hash": "e26e64008f4c2bdf7f1cedd60add9f85501c1cd390b5e5df50d902b7c8461e95",
+   "time": "2026-11-07T22:56:26"
+  }
+ ],
+ "source_hash": "e26e64008f4c2bdf7f1cedd60add9f85501c1cd390b5e5df50d902b7c8461e95",
+ "kept": {
+  "z": {
+   "bound": "49/800",
+   "method": "compose"
+  },
+  "t1": {
+   "bound": "21903/1000000",
+   "method": "compose"
+  },
+  "t2": {
+   "bound": "21903/1000000",
+   "method": "compose"
+  }
+ }
+}

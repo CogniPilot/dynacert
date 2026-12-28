@@ -35,6 +35,14 @@ def _conj(names: list[str]) -> str:
     return names[0] if len(names) == 1 else "⟨" + ", ".join(names) + "⟩"
 
 
+def _obtain(names, h: str) -> str:
+    """Destructure `h` into `names`. A lone name uses `have`: `obtain x := h` does not rename a
+    local hypothesis `h`, so `x` would be unbound."""
+    if len(names) == 1:
+        return f"have {names[0]} := {h}"
+    return f"obtain {_conj(names)} := {h}"
+
+
 def equations_text(lean_src: str) -> list[str]:
     """The conjuncts of rumoca's `Equations`, one string each, in order."""
     m = re.search(r"def Equations[^\n]*:=\n(.*?)\n\n", lean_src, re.S)
@@ -193,7 +201,7 @@ def emit(prob, structure) -> tuple[str, list[str]]:
             f"  obtain ⟨dx, {', '.join(ch)}, hder⟩ := h",
         ]
         if L.init_R is not None:
-            out.append(f"  obtain {_conj(ih)} := h0")
+            out.append(f"  {_obtain(ih, 'h0')}")
         out += [
             "  refine spacecraft_of_components",
             f"    (dp := fun t => (dx t).{L.p}) (dv := fun t => (dx t).{L.v})",
@@ -223,7 +231,7 @@ def emit(prob, structure) -> tuple[str, list[str]]:
                 f"theorem gravity_eq_{X.name} {{p : Params}} (hp : p.Bound) {{x : ℝ → States}}"
                 " (t : ℝ) :",
                 f"    (fun t => {X.g}) t = (fun t => {Y.g}) t := by",
-                f"  obtain {_conj(bh)} := hp",
+                f"  {_obtain(bh, 'hp')}",
                 f"  simp only [{', '.join(bh)}]", ""]
         elif veh["gravity"] == "inverse-square":
             for L in (X, Y):
@@ -243,7 +251,7 @@ def emit(prob, structure) -> tuple[str, list[str]]:
             out += [
                 f"/-- Vehicle and reference orbit the same body: `{mx} = {my}`. -/",
                 f"theorem mu_eq_{X.name} {{p : Params}} (hp : p.Bound) : {mx} = {my} := by",
-                f"  obtain {_conj(bh)} := hp",
+                f"  {_obtain(bh, 'hp')}",
                 f"  rw [{bh[bidx[mx[2:]]]}, {bh[bidx[my[2:]]]}]", ""]
     out += [f"end {ns}.LieLink", ""]
     return "\n".join(out), names

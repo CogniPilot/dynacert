@@ -1,0 +1,330 @@
+{
+ "model": "TwoAxisTiltHeave",
+ "ns": "TwoAxisTiltHeave",
+ "method": "compose",
+ "theorem": "TwoAxisTiltHeave.ComposeCert.certified",
+ "tube_theorem": "TwoAxisTiltHeave.ComposeCert.tube",
+ "axioms": [
+  "Classical.choice",
+  "Quot.sound",
+  "propext"
+ ],
+ "tube_axioms": [
+  "Classical.choice",
+  "Quot.sound",
+  "propext"
+ ],
+ "bounds": {
+  "z": "49/800",
+  "t1": "21903/1000000",
+  "t2": "21903/1000000"
+ },
+ "region": {
+  "t1": "103/4637",
+  "t2": "154/6933"
+ },
+ "channels": [
+  {
+   "kind": "bounded",
+   "expr": "cos(t1) - 1",
+   "enters": {
+    "vz": "981/100"
+   },
+   "bound": "247/1000000"
+  },
+  {
+   "kind": "bounded",
+   "expr": "cos(t2) - 1",
+   "enters": {
+    "vz": "981/100"
+   },
+   "bound": "247/1000000"
+  }
+ ],
+ "ellipsoids": [
+  {
+   "objective": "z",
+   "alpha": "6225/4028",
+   "level": "24996233/25000000",
+   "outer": "999849/500000",
+   "blocks": [
+    [
+     "z",
+     "vz"
+    ],
+    [
+     "t1",
+     "q1"
+    ],
+    [
+     "t2",
+     "q2"
+    ]
+   ]
+  },
+  {
+   "objective": "t1",
+   "alpha": "10097/1974",
+   "level": "24998833/25000000",
+   "outer": "102747/100000",
+   "blocks": [
+    [
+     "z",
+     "vz"
+    ],
+    [
+     "t1",
+     "q1"
+    ],
+    [
+     "t2",
+     "q2"
+    ]
+   ]
+  },
+  {
+   "objective": "t2",
+   "alpha": "10097/1974",
+   "level": "24998833/25000000",
+   "outer": "1027467/1000000",
+   "blocks": [
+    [
+     "z",
+     "vz"
+    ],
+    [
+     "t1",
+     "q1"
+    ],
+    [
+     "t2",
+     "q2"
+    ]
+   ]
+  }
+ ],
+ "states": [
+  "z",
+  "vz",
+  "t1",
+  "q1",
+  "t2",
+  "q2"
+ ],
+ "disturbances": [
+  {
+   "name": "dz",
+   "bound": "1/2"
+  },
+  {
+   "name": "d1",
+   "bound": "2"
+  },
+  {
+   "name": "d2",
+   "bound": "2"
+  }
+ ],
+ "fixed_point": {
+  "iterations": 2,
+  "history": [
+   {
+    "region": [
+     0.01,
+     0.01
+    ],
+    "projections": [
+     0.021777090825341096,
+     0.02177707455951998
+    ],
+    "supports": {
+     "z": 0.06061822759018014,
+     "t1": 0.021777098671690524,
+     "t2": 0.021777079219864482
+    }
+   },
+   {
+    "region": [
+     0.022212637481130042,
+     0.022212606375306504
+    ],
+    "projections": [
+     0.021777071582775163,
+     0.02177707158656057
+    ],
+    "supports": {
+     "z": 0.061085955659126744,
+     "t1": 0.021777077695874753,
+     "t2": 0.021777077704723632
+    }
+   }
+  ]
+ },
+ "stats": {
+  "search_s": 0.7,
+  "exact_s": 0.0,
+  "lean_s": {
+   "ComposeLink": 7.1,
+   "ComposeM0": 7.9,
+   "ComposeM1": 8.0,
+   "ComposeM2": 8.2,
+   "ComposeCert": 6.3
+  }
+ },
+ "source_hash": "e26e64008f4c2bdf7f1cedd60add9f85501c1cd390b5e5df50d902b7c8461e95",
+ "cut": [
+  [
+   "z",
+   "vz"
+  ],
+  [
+   "t1",
+   "q1"
+  ],
+  [
+   "t2",
+   "q2"
+  ]
+ ],
+ "candidates": [
+  {
+   "cut": "z,vz | t1,q1 | t2,q2",
+   "source": "scc",
+   "strong_cut": 0,
+   "weak_cut": 2,
+   "proposition2": true
+  },
+  {
+   "cut": "z,vz,t2,q2 | t1,q1",
+   "source": "bipartition",
+   "strong_cut": 0,
+   "weak_cut": 1,
+   "proposition2": true
+  },
+  {
+   "cut": "z,vz,t1,q1 | t2,q2",
+   "source": "bipartition",
+   "strong_cut": 0,
+   "weak_cut": 1,
+   "proposition2": true
+  },
+  {
+   "cut": "z,vz | t1,q1,t2,q2",
+   "source": "bipartition",
+   "strong_cut": 0,
+   "weak_cut": 2,
+   "proposition2": true
+  },
+  {
+   "cut": "z | vz,t1,q1,t2,q2",
+   "source": "bipartition",
+   "strong_cut": 2,
+   "weak_cut": 0,
+   "proposition2": false
+  },
+  {
+   "cut": "z,vz,t1,t2,q2 | q1",
+   "source": "bipartition",
+   "strong_cut": 2,
+   "weak_cut": 0,
+   "proposition2": false
+  },
+  {
+   "cut": "z,vz,t1,q1,t2 | q2",
+   "source": "bipartition",
+   "strong_cut": 2,
+   "weak_cut": 0,
+   "proposition2": false
+  },
+  {
+   "cut": "z,vz,q1,t2,q2 | t1",
+   "source": "bipartition",
+   "strong_cut": 2,
+   "weak_cut": 1,
+   "proposition2": false
+  },
+  {
+   "cut": "z,vz,t1 | q1,t2,q2",
+   "source": "bipartition",
+   "strong_cut": 2,
+   "weak_cut": 1,
+   "proposition2": false
+  },
+  {
+   "cut": "z,t1,q1 | vz,t2,q2",
+   "source": "bipartition",
+   "strong_cut": 2,
+   "weak_cut": 1,
+   "proposition2": false
+  },
+  {
+   "cut": "z,t2,q2 | vz,t1,q1",
+   "source": "bipartition",
+   "strong_cut": 2,
+   "weak_cut": 1,
+   "proposition2": false
+  },
+  {
+   "cut": "z,vz,t1,q1,q2 | t2",
+   "source": "bipartition",
+   "strong_cut": 2,
+   "weak_cut": 1,
+   "proposition2": false
+  },
+  {
+   "cut": "z,vz,t2 | t1,q1,q2",
+   "source": "bipartition",
+   "strong_cut": 2,
+   "weak_cut": 1,
+   "proposition2": false
+  },
+  {
+   "cut": "z,t1,q1,t2,q2 | vz",
+   "source": "bipartition",
+   "strong_cut": 2,
+   "weak_cut": 2,
+   "proposition2": false
+  },
+  {
+   "cut": "z,vz,q1 | t1,t2,q2",
+   "source": "bipartition",
+   "strong_cut": 2,
+   "weak_cut": 2,
+   "proposition2": false
+  },
+  {
+   "cut": "z,vz,q2 | t1,q1,t2",
+   "source": "bipartition",
+   "strong_cut": 2,
+   "weak_cut": 2,
+   "proposition2": false
+  }
+ ],
+ "interfaces": [],
+ "admm": [
+  {
+   "objective": "z",
+   "iterations": 80,
+   "seconds": 2.32,
+   "support_admm": 0.06125411750884525,
+   "support_central": 0.06125411542721555,
+   "final_residual": 0.00266089551724949
+  },
+  {
+   "objective": "t1",
+   "iterations": 80,
+   "seconds": 2.33,
+   "support_admm": 0.02190272824779123,
+   "support_central": 0.021902728312986838,
+   "final_residual": 0.0018682019829142013
+  },
+  {
+   "objective": "t2",
+   "iterations": 80,
+   "seconds": 2.36,
+   "support_admm": 0.02190272824779123,
+   "support_central": 0.021902728312989995,
+   "final_residual": 0.0018682015545990836
+  }
+ ]
+}

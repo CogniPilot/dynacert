@@ -347,7 +347,7 @@ def extract(prob) -> SectorProblem:
         e = inline(sp.sympify(e))
         e = e.xreplace({syms[k]: a.sym for k, a in nl_alg.items()})
         rep = {}
-        for f in e.atoms(sp.sin, sp.cos):
+        for f in sorted(e.atoms(sp.sin, sp.cos), key=sp.srepr):
             rep[f] = atom_of("sin" if isinstance(f, sp.sin) else "cos", f, L=f.args[0]).sym
         e = e.xreplace(rep)
         if e.atoms(sp.Function) or e.atoms(sp.Pow) and any(not p.exp.is_Integer
@@ -452,7 +452,7 @@ def extract(prob) -> SectorProblem:
                 continue
             if len(atm) + len(lin) == 2:
                 const += _pair(atm, lin, c, i, A, add_chan, qform, atom_lin, rho_expr,
-                               lin_row, syms)
+                               lin_row, syms, coord_of)
                 continue
             raise SectorError(f"term {term} in der({v.name}) has more than two factors")
         if const != 0:
@@ -659,7 +659,7 @@ def _single_atom(a, c, i, A, add_chan, qform, atom_lin, rho_expr, lin_row, syms)
     return c * phi0 + c * ar[0]
 
 
-def _pair(atm, lin, c, i, A, add_chan, qform, atom_lin, rho_expr, lin_row, syms):
+def _pair(atm, lin, c, i, A, add_chan, qform, atom_lin, rho_expr, lin_row, syms, coord_of):
     """Two-factor terms, split as in the paper's Table II. Returns the constant part."""
     if len(atm) == 1:
         F, S = lin[0], atm[0]                     # linear × atom
@@ -672,7 +672,9 @@ def _pair(atm, lin, c, i, A, add_chan, qform, atom_lin, rho_expr, lin_row, syms)
             ar = lin_row(F)
             for j in range(len(A)):
                 A[i][j] += c * ar[1][j]
-            add_chan("bounded", F * (S.expr - 1), i, c, ("prod", [("lin", F), ("rho", S)]))
+            # |F| is bounded by the region, so F's direction becomes a region coordinate
+            add_chan("bounded", F * (S.expr - 1), i, c,
+                     ("prod", [("lin", (F, coord_of(F))), ("rho", S)]))
             return c * ar[0]
         raise SectorError(f"product of {F} with {S.kind} is not supported")
     a, b = atm
@@ -742,8 +744,9 @@ def gain(ch: Channel, R):
 
 def factor_bound(f, R, coords=None):
     kind, a = f
-    if kind == "lin":
-        raise SectorError("linear factors in bounded channels need a region coordinate")
+    if kind == "lin":                # F = c0 + λ·coord
+        _, (i, lam, c0) = a
+        return abs(c0) + abs(lam) * R[i]
     if a.kind == "sin":
         aa = _arg_bound(a, "L", R)
         return aa if kind == "atom" else aa ** 3 / 6

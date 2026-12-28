@@ -54,12 +54,13 @@ class Simulator:
         ex = an.eliminate(res, ders, algs)
         xs = [v.symbol for v in m.states]
         us = [v.symbol for v in m.inputs]
-        f = sp.lambdify([xs, us], [ex.der[d] for d in ders], "numpy")
+        t = m.time                    # models may read `time` explicitly
+        f = sp.lambdify([xs, us, t], [ex.der[d] for d in ders], "numpy")
         outs = {}
         for name in sp_.certify:
             v = m.var(name)
             e = v.symbol if v.role == "state" else ex.alg[v.symbol]
-            outs[name] = sp.lambdify([xs, us], e, "numpy")
+            outs[name] = sp.lambdify([xs, us, t], e, "numpy")
         x0 = []
         for v in m.states:
             st = v.start if v.start is not None else 0
@@ -133,7 +134,7 @@ class Simulator:
         def rk4(t0, h, x, r):
             def F(tt, xx, rr):
                 uu, _ = inputs_at(tt, rr, td=t0)  # disturbances held over the step (ZOH)
-                fr = np.array(f(xx, uu), dtype=float).reshape(-1)
+                fr = np.array(f(xx, uu, tt), dtype=float).reshape(-1)
                 return fr, deriv_refs(tt, rr)
 
             k1x, k1r = F(t0, x, r)
@@ -163,7 +164,7 @@ class Simulator:
             for tb in [*cuts, t1]:
                 x, r = rk4(t0, tb - t0, x, r)
                 t0 = tb
-        out = {name: np.array([float(fn(X[k], U[k])) for k in range(n)])
+        out = {name: np.array([float(fn(X[k], U[k], ts[k])) for k in range(n)])
                for name, fn in outs.items()}
         return Run(ts, out, {v.name: X[:, i] for i, v in enumerate(m.states)},
                    {nm: U[:, i] for i, nm in enumerate(in_names)},

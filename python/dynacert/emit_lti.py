@@ -119,6 +119,14 @@ def _conj(names: list[str]) -> str:
     return "⟨" + ", ".join(names) + "⟩"
 
 
+def _obtain(names, h: str) -> str:
+    """Destructure `h` into `names`. A lone name uses `have`: `obtain x := h` does not rename a
+    local hypothesis `h`, so `x` would be unbound."""
+    if len(names) == 1:
+        return f"have {names[0]} := {h}"
+    return f"obtain {_conj(names)} := {h}"
+
+
 def _c(x) -> str:
     return f"({q(x)} : ℝ)"
 
@@ -361,6 +369,8 @@ def emit_cert(pb: LinearProblem, cert) -> str:
     out = [f"import {pb.module}.Spec",
            "import Dynacert.Linear.Funnel" if box is not None else
            "import Dynacert.Linear.Polytopic" if poly else "import Dynacert.Linear.Channels",
+           *(["import Dynacert.Linear.Symmetry"] if poly and getattr(cert, "orbits", None)
+             else []),
            *scalar_import(pb), ""]
     out += lean.header(f"Certificate for `{pb.model_name}`",
                        "dynacert (" + ("polytopic, " if poly else "LTI, ") + "per-channel)")
@@ -462,7 +472,7 @@ def emit_cert(pb: LinearProblem, cert) -> str:
     if poly:
         out += [
             f"theorem weights_nonneg {{p : Params}} (hp : {phyp}) : ∀ i, 0 ≤ weights p i := by",
-            f"  obtain {_conj(pnames)} := hp",
+            f"  {_obtain(pnames, 'hp')}",
             "  intro i",
             "  fin_cases i",
         ]
@@ -492,7 +502,7 @@ def emit_cert(pb: LinearProblem, cert) -> str:
         concl,
     ]
     if pnames:
-        out.append(f"  obtain {_conj(pnames)} := hp")
+        out.append(f"  {_obtain(pnames, 'hp')}")
     out.append(f"  obtain ⟨dx, {', '.join(chb)}, hder⟩ := h")
     if dr:
         out.append(f"  obtain ⟨{', '.join(rc[r.fld] for r in dr)}, hrder⟩ := hr")
@@ -507,7 +517,7 @@ def emit_cert(pb: LinearProblem, cert) -> str:
     out.append(f"  · obtain ⟨{', '.join(dhb)}, "
                f"{_conj(eq_pattern(pb, eh)) if pb.n_eqs else '-'}⟩ := hder t ht")
     if dr:
-        out.append(f"    obtain {_conj([rd[r.fld] for r in dr])} := hrder t ht")
+        out.append(f"    {_obtain([rd[r.fld] for r in dr], 'hrder t ht')}")
     out += eq_scalars(pb, "    ")
     if erewrite and pb.n_eqs:
         out.append(f"    try simp only [{erewrite}] at {' '.join(eh)}")
@@ -544,7 +554,21 @@ def emit_cert(pb: LinearProblem, cert) -> str:
         "",
     ]
     if poly:
+        orbits = getattr(cert, "orbits", None) or [None] * K
         for sg, (Lw, dw) in enumerate(cert.witnesses):
+            mp = orbits[sg]
+            if mp is not None:     # congruence of the representative's witness (Linear/Symmetry)
+                dl = "0" if mp.delta is None else mat(mp.delta)
+                out += [
+                    f"def lmi{sg} : PSDWitness (channelLmi (As {sg}) Bm P α γ) :=",
+                    f"  lmi{mp.rep}.ofVertex {mat(mp.S.matrix())}",
+                    f"    {dl}",
+                    f"    {mat(mp.Sw.matrix())}",
+                    "    (by decide +kernel) (by decide +kernel) (by decide +kernel)",
+                    "    (by decide +kernel) (by decide +kernel)",
+                    "",
+                ]
+                continue
             Lt, dt = lean.sum_witness(Lw, dw, n, m)
             out += [
                 f"def lmi{sg} : PSDWitness (channelLmi (As {sg}) Bm P α γ) :=",
@@ -612,11 +636,11 @@ def emit_cert(pb: LinearProblem, cert) -> str:
             f"    vec s v = fun i => ((({x0v} : Fin {n} → ℚ) i : ℚ) : ℝ) := by",
         ]
         if pnames:
-            out.append(f"  obtain {_conj(pnames)} := hp")
+            out.append(f"  {_obtain(pnames, 'hp')}")
         if pb.n_init:
-            out.append(f"  obtain {_conj(ih)} := h0")
+            out.append(f"  {_obtain(ih, 'h0')}")
         if rs:
-            out.append(f"  obtain {_conj(rh)} := hr0")
+            out.append(f"  {_obtain(rh, 'hr0')}")
         rw0 = ", ".join(peqs + lits + ih + rh)
         out += [
             "  funext i",
@@ -644,10 +668,10 @@ def emit_cert(pb: LinearProblem, cert) -> str:
         ]
         if o.kind == "algebraic" and _lc(o.mult, eh):
             if pnames:
-                out.append(f"  obtain {_conj(pnames)} := hp")
+                out.append(f"  {_obtain(pnames, 'hp')}")
             out.append("  obtain ⟨dx, hder⟩ := h")
             out.append(f"  have hE := (hder{'.2' * nst} t ht){'.2' * nst}")
-            out.append(f"  obtain {_conj(eq_pattern(pb, eh))} := hE")
+            out.append(f"  {_obtain(eq_pattern(pb, eh), 'hE')}")
             out += eq_scalars(pb, "  ")
             if erewrite:
                 out.append(f"  try simp only [{erewrite}] at {' '.join(eh)}")
@@ -750,7 +774,7 @@ def _init_box_lines(pb, cert, box: InitialBox, phyp, pnames, rs, lits, peqs) -> 
         "      vec s v = fun i => ((c₀ i : ℚ) : ℝ) + (toReal G₀ *ᵥ e) i := by",
     ]
     if pnames:
-        out.append(f"  obtain {_conj(pnames)} := hp")
+        out.append(f"  {_obtain(pnames, 'hp')}")
     bh = []
     for i in range(k):
         bh += [f"l{i}", f"u{i}"]
@@ -760,12 +784,12 @@ def _init_box_lines(pb, cert, box: InitialBox, phyp, pnames, rs, lits, peqs) -> 
         out.append(f"  obtain ⟨{', '.join(bh)}, s₀, hs₀, {', '.join(qh)}⟩ := h0")
         if pb.n_init:
             ih = [f"i{i}" for i in range(pb.n_init)]
-            out.append(f"  obtain {_conj(ih)} := hs₀")
+            out.append(f"  {_obtain(ih, 'hs₀')}")
     else:
-        out.append(f"  obtain {_conj(bh)} := h0")
+        out.append(f"  {_obtain(bh, 'h0')}")
     rh = [f"r{i}" for i in range(len(rs))]
     if rs:
-        out.append(f"  obtain {_conj(rh)} := hr0")
+        out.append(f"  {_obtain(rh, 'hr0')}")
     mids = [(Fraction(lo) + Fraction(hi)) / 2 for _, lo, hi in box.states]
     evec = "![" + ", ".join(f"s.{f} - {_c(md)}" for (f, _, _), md in zip(box.states, mids)) + "]"
     rw = ", ".join(peqs + lits + ih + qh + rh)

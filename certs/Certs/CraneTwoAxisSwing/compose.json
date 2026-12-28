@@ -1,0 +1,377 @@
+{
+ "model": "CraneTwoAxisSwing",
+ "ns": "CraneTwoAxisSwing",
+ "method": "compose",
+ "theorem": "CraneTwoAxisSwing.ComposeCert.certified",
+ "tube_theorem": "CraneTwoAxisSwing.ComposeCert.tube",
+ "axioms": [
+  "Classical.choice",
+  "Quot.sound",
+  "propext"
+ ],
+ "tube_axioms": [
+  "Classical.choice",
+  "Quot.sound",
+  "propext"
+ ],
+ "bounds": {
+  "phi1": "35083/1000000",
+  "phi2": "21049/1000000",
+  "e": "8509/250000"
+ },
+ "region": {
+  "phi1": "255/7141",
+  "phi2": "211/9844"
+ },
+ "channels": [
+  {
+   "kind": "sector",
+   "expr": "-phi1 + sin(phi1)",
+   "enters": {
+    "w1": "-981/100"
+   },
+   "sector": [
+    "-213/1000000",
+    "0"
+   ],
+   "q": "phi1"
+  },
+  {
+   "kind": "sector",
+   "expr": "s_h*sin(phi1)",
+   "enters": {
+    "w1": "1"
+   },
+   "sector": [
+    "-3571/100000",
+    "3571/100000"
+   ],
+   "q": "s_h"
+  },
+  {
+   "kind": "sector",
+   "expr": "-phi2 + sin(phi2)",
+   "enters": {
+    "w2": "-981/100"
+   },
+   "sector": [
+    "-77/1000000",
+    "0"
+   ],
+   "q": "phi2"
+  },
+  {
+   "kind": "sector",
+   "expr": "s_h*sin(phi2)",
+   "enters": {
+    "w2": "1"
+   },
+   "sector": [
+    "-4287/200000",
+    "4287/200000"
+   ],
+   "q": "s_h"
+  }
+ ],
+ "ellipsoids": [
+  {
+   "objective": "phi1",
+   "alpha": "10288/4467",
+   "level": "99999449/100000000",
+   "outer": "517509/500000",
+   "blocks": [
+    [
+     "phi1",
+     "w1"
+    ],
+    [
+     "phi2",
+     "w2"
+    ],
+    [
+     "e",
+     "v"
+    ]
+   ]
+  },
+  {
+   "objective": "phi2",
+   "alpha": "10288/4467",
+   "level": "19999999/20000000",
+   "outer": "517969/500000",
+   "blocks": [
+    [
+     "phi1",
+     "w1"
+    ],
+    [
+     "phi2",
+     "w2"
+    ],
+    [
+     "e",
+     "v"
+    ]
+   ]
+  },
+  {
+   "objective": "e",
+   "alpha": "8637/4399",
+   "level": "49999993/50000000",
+   "outer": "1999999/1000000",
+   "blocks": [
+    [
+     "phi1",
+     "w1"
+    ],
+    [
+     "phi2",
+     "w2"
+    ],
+    [
+     "e",
+     "v"
+    ]
+   ]
+  }
+ ],
+ "states": [
+  "phi1",
+  "w1",
+  "phi2",
+  "w2",
+  "e",
+  "v"
+ ],
+ "disturbances": [
+  {
+   "name": "d1",
+   "bound": "1/2"
+  },
+  {
+   "name": "d2",
+   "bound": "3/10"
+  },
+  {
+   "name": "d_h",
+   "bound": "1/2"
+  }
+ ],
+ "fixed_point": {
+  "iterations": 3,
+  "history": [
+   {
+    "region": [
+     0.01,
+     0.01
+    ],
+    "projections": [
+     0.03380642726743242,
+     0.020479892844931513
+    ],
+    "supports": {
+     "phi1": 0.0338064369838564,
+     "phi2": 0.020479897647524795,
+     "e": 0.034024637201302776
+    }
+   },
+   {
+    "region": [
+     0.034482758620689655,
+     0.020889487870619946
+    ],
+    "projections": [
+     0.0350091093689424,
+     0.02101409256463612
+    ],
+    "supports": {
+     "phi1": 0.03500911101028947,
+     "phi2": 0.021014092801723467,
+     "e": 0.03402465719035284
+    }
+   },
+   {
+    "region": [
+     0.03570928441394763,
+     0.02143437626980902
+    ],
+    "projections": [
+     0.03506952069465483,
+     0.021040888479540082
+    ],
+    "supports": {
+     "phi1": 0.03506952777592197,
+     "phi2": 0.021040894119165987,
+     "e": 0.03402454049457537
+    }
+   }
+  ]
+ },
+ "stats": {
+  "search_s": 1.7,
+  "exact_s": 0.1,
+  "lean_s": {
+   "ComposeLink": 7.9,
+   "ComposeM0": 14.7,
+   "ComposeM1": 14.6,
+   "ComposeM2": 14.7,
+   "ComposeCert": 6.5
+  }
+ },
+ "source_hash": "7c4018dfd55590a450f789f70f099e869238fe9a724afc9d3e1419ab96634eda",
+ "cut": [
+  [
+   "phi1",
+   "w1"
+  ],
+  [
+   "phi2",
+   "w2"
+  ],
+  [
+   "e",
+   "v"
+  ]
+ ],
+ "candidates": [
+  {
+   "cut": "phi1,w1 | phi2,w2 | e,v",
+   "source": "scc",
+   "strong_cut": 0,
+   "weak_cut": 4,
+   "proposition2": true
+  },
+  {
+   "cut": "phi1,w1 | phi2,w2,e,v",
+   "source": "bipartition",
+   "strong_cut": 0,
+   "weak_cut": 2,
+   "proposition2": true
+  },
+  {
+   "cut": "phi1,w1,e,v | phi2,w2",
+   "source": "bipartition",
+   "strong_cut": 0,
+   "weak_cut": 2,
+   "proposition2": true
+  },
+  {
+   "cut": "phi1,w1,phi2,w2 | e,v",
+   "source": "bipartition",
+   "strong_cut": 0,
+   "weak_cut": 4,
+   "proposition2": true
+  },
+  {
+   "cut": "phi1 | w1,phi2,w2,e,v",
+   "source": "bipartition",
+   "strong_cut": 2,
+   "weak_cut": 0,
+   "proposition2": false
+  },
+  {
+   "cut": "phi1,w1,w2,e,v | phi2",
+   "source": "bipartition",
+   "strong_cut": 2,
+   "weak_cut": 0,
+   "proposition2": false
+  },
+  {
+   "cut": "phi1,phi2,w2,e,v | w1",
+   "source": "bipartition",
+   "strong_cut": 2,
+   "weak_cut": 2,
+   "proposition2": false
+  },
+  {
+   "cut": "phi1,w1,phi2 | w2,e,v",
+   "source": "bipartition",
+   "strong_cut": 2,
+   "weak_cut": 2,
+   "proposition2": false
+  },
+  {
+   "cut": "phi1,w1,phi2,e,v | w2",
+   "source": "bipartition",
+   "strong_cut": 2,
+   "weak_cut": 2,
+   "proposition2": false
+  },
+  {
+   "cut": "phi1,phi2,w2 | w1,e,v",
+   "source": "bipartition",
+   "strong_cut": 2,
+   "weak_cut": 2,
+   "proposition2": false
+  },
+  {
+   "cut": "phi1,w1,phi2,w2,v | e",
+   "source": "bipartition",
+   "strong_cut": 2,
+   "weak_cut": 2,
+   "proposition2": false
+  },
+  {
+   "cut": "phi1,w1,e | phi2,w2,v",
+   "source": "bipartition",
+   "strong_cut": 2,
+   "weak_cut": 2,
+   "proposition2": false
+  },
+  {
+   "cut": "phi1,w1,v | phi2,w2,e",
+   "source": "bipartition",
+   "strong_cut": 2,
+   "weak_cut": 2,
+   "proposition2": false
+  },
+  {
+   "cut": "phi1,w1,phi2,w2,e | v",
+   "source": "bipartition",
+   "strong_cut": 2,
+   "weak_cut": 2,
+   "proposition2": false
+  },
+  {
+   "cut": "phi1,w1,w2 | phi2,e,v",
+   "source": "bipartition",
+   "strong_cut": 2,
+   "weak_cut": 4,
+   "proposition2": false
+  },
+  {
+   "cut": "phi1,e,v | w1,phi2,w2",
+   "source": "bipartition",
+   "strong_cut": 2,
+   "weak_cut": 4,
+   "proposition2": false
+  }
+ ],
+ "interfaces": [
+  {
+   "sender": [
+    "e",
+    "v"
+   ],
+   "row": [
+    "0",
+    "0",
+    "0",
+    "0",
+    "16",
+    "8"
+   ],
+   "receivers": [
+    [
+     "phi1",
+     "w1"
+    ],
+    [
+     "phi2",
+     "w2"
+    ]
+   ]
+  }
+ ],
+ "admm": null
+}

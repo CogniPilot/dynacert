@@ -1,0 +1,163 @@
+{
+ "model": "TwoAxisTiltHeave",
+ "ns": "TwoAxisTiltHeave",
+ "method": "sector",
+ "theorem": "TwoAxisTiltHeave.SectorCert.certified",
+ "tube_theorem": "TwoAxisTiltHeave.SectorCert.tube",
+ "axioms": [
+  "Classical.choice",
+  "Quot.sound",
+  "propext"
+ ],
+ "tube_axioms": [
+  "Classical.choice",
+  "Quot.sound",
+  "propext"
+ ],
+ "bounds": {
+  "z": "49/800",
+  "t1": "21903/1000000",
+  "t2": "21903/1000000"
+ },
+ "region": {
+  "t1": "103/4637",
+  "t2": "154/6933"
+ },
+ "channels": [
+  {
+   "kind": "bounded",
+   "expr": "cos(t1) - 1",
+   "enters": {
+    "vz": "981/100"
+   },
+   "bound": "247/1000000"
+  },
+  {
+   "kind": "bounded",
+   "expr": "cos(t2) - 1",
+   "enters": {
+    "vz": "981/100"
+   },
+   "bound": "247/1000000"
+  }
+ ],
+ "ellipsoids": [
+  {
+   "objective": "z",
+   "alpha": "6225/4028",
+   "level": "4999259/5000000",
+   "outer": "1999703/1000000",
+   "blocks": [
+    [
+     "z",
+     "vz",
+     "t1",
+     "q1",
+     "t2",
+     "q2"
+    ]
+   ]
+  },
+  {
+   "objective": "t1",
+   "alpha": "10097/1974",
+   "level": "99995337/100000000",
+   "outer": "102747/100000",
+   "blocks": [
+    [
+     "z",
+     "vz",
+     "t1",
+     "q1",
+     "t2",
+     "q2"
+    ]
+   ]
+  },
+  {
+   "objective": "t2",
+   "alpha": "10097/1974",
+   "level": "49997671/50000000",
+   "outer": "1027467/1000000",
+   "blocks": [
+    [
+     "z",
+     "vz",
+     "t1",
+     "q1",
+     "t2",
+     "q2"
+    ]
+   ]
+  }
+ ],
+ "states": [
+  "z",
+  "vz",
+  "t1",
+  "q1",
+  "t2",
+  "q2"
+ ],
+ "disturbances": [
+  {
+   "name": "dz",
+   "bound": "1/2"
+  },
+  {
+   "name": "d1",
+   "bound": "2"
+  },
+  {
+   "name": "d2",
+   "bound": "2"
+  }
+ ],
+ "fixed_point": {
+  "iterations": 2,
+  "history": [
+   {
+    "region": [
+     0.01,
+     0.01
+    ],
+    "projections": [
+     0.0217770985238158,
+     0.021777068912089394
+    ],
+    "supports": {
+     "z": 0.06061823044217705,
+     "t1": 0.021777110601635043,
+     "t2": 0.021777075425673708
+    }
+   },
+   {
+    "region": [
+     0.022212637481130042,
+     0.022212606375306504
+    ],
+    "projections": [
+     0.021777080030833722,
+     0.021777072469280526
+    ],
+    "supports": {
+     "z": 0.06108589710745359,
+     "t1": 0.02177708581885366,
+     "t2": 0.02177708061404316
+    }
+   }
+  ]
+ },
+ "stats": {
+  "search_s": 1.4,
+  "exact_s": 0.4,
+  "lean_s": {
+   "SectorLink": 37.9,
+   "SectorM0": 11.9,
+   "SectorM1": 12.8,
+   "SectorM2": 12.4,
+   "SectorCert": 6.3
+  }
+ },
+ "source_hash": "e26e64008f4c2bdf7f1cedd60add9f85501c1cd390b5e5df50d902b7c8461e95"
+}

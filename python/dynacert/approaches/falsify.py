@@ -22,7 +22,7 @@ import numpy as np
 
 from .. import collocation, montecarlo, timing, worstcase
 from . import VALIDATE, VALIDATION, Approach, Assessment, register
-from .monte_carlo import certificate_note, scenario_inputs, simulation_check
+from .monte_carlo import certificate_note, horizon, scenario_inputs, simulation_check
 
 
 def _linear(prob) -> bool:
@@ -65,7 +65,7 @@ class Falsify(Approach):
         p.add_argument("--pop", type=int, default=40, help="cross-entropy population (default 40)")
         p.add_argument("--seed-runs", type=int, default=100, metavar="N",
                        help="Monte Carlo runs for multistart and --method ce (default 100)")
-        p.add_argument("--T", type=float, default=10.0, help="horizon (default 10)")
+        p.add_argument("--T", type=float, help="horizon (default: the spec's horizon, else 10)")
         p.add_argument("--dt", type=float, default=0.005, help="adjoint integration step")
         p.add_argument("--backend", default="rumoca", choices=["rumoca", "sympy"],
                        help="simulator for reported values and cross-entropy")
@@ -80,7 +80,7 @@ class Falsify(Approach):
         if bad:
             return bad
         note, _ = certificate_note(prob)
-        space = montecarlo.ScenarioSpace(prob.spec, 10.0)
+        space = montecarlo.ScenarioSpace(prob.spec, horizon(prob, None))
         why = worstcase.Adjoint(prob.model, prob.spec, space).applicable()
         col = collocation.available()
         methods = ["adjoint" if why is None else f"adjoint unavailable ({why})",
@@ -93,6 +93,7 @@ class Falsify(Approach):
 
     def run(self, prob, opts, verbose=print):
         prob = montecarlo.scalar_target(prob)   # array variables: per component
+        opts.T = horizon(prob, opts.T)
         note, bounds = certificate_note(prob)
         verbose(note)
         outputs = opts.output or list(prob.spec.certify)

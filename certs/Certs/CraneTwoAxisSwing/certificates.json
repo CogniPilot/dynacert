@@ -1,0 +1,56 @@
+{
+ "model": "CraneTwoAxisSwing",
+ "certificates": [
+  {
+   "method": "sector",
+   "theorem": "CraneTwoAxisSwing.SectorCert.certified",
+   "file": "SectorCert.lean",
+   "sidecar": "sector.json",
+   "bounds": {
+    "phi1": "1403/40000",
+    "phi2": "5261/250000",
+    "e": "3403/100000"
+   },
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "source_hash": "7c4018dfd55590a450f789f70f099e869238fe9a724afc9d3e1419ab96634eda",
+   "time": "2026-11-07T22:58:24"
+  },
+  {
+   "method": "compose",
+   "theorem": "CraneTwoAxisSwing.ComposeCert.certified",
+   "file": "ComposeCert.lean",
+   "sidecar": "compose.json",
+   "bounds": {
+    "phi1": "35083/1000000",
+    "phi2": "21049/1000000",
+    "e": "8509/250000"
+   },
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "source_hash": "7c4018dfd55590a450f789f70f099e869238fe9a724afc9d3e1419ab96634eda",
+   "time": "2026-11-07T23:00:50"
+  }
+ ],
+ "source_hash": "7c4018dfd55590a450f789f70f099e869238fe9a724afc9d3e1419ab96634eda",
+ "kept": {
+  "phi1": {
+   "bound": "1403/40000",
+   "method": "sector"
+  },
+  "phi2": {
+   "bound": "5261/250000",
+   "method": "sector"
+  },
+  "e": {
+   "bound": "3403/100000",
+   "method": "sector"
+  }
+ }
+}

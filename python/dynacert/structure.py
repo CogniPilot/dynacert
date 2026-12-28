@@ -565,6 +565,26 @@ def error_coordinates(model, spec, sys_: System) -> Fact | None:
                 + "; ".join(forms), {"forms": forms}, ["Linear link (linear_combination)"])
 
 
+def symmetry(pb) -> Fact | None:
+    """Signed-permutation symmetries of a linear problem's vertex family (`symmetry.find`):
+    permutations of identical components and sign changes that map the polytope to itself."""
+    from . import symmetry as sym
+
+    As = pb.vertices if pb.vertices is not None else [pb.A]
+    red = sym.find(As, pb.B, pb.dist_bounds, pb.x0)
+    if red is None:
+        return None
+    names = [c.name for c in pb.coords]
+    lean = ["Dynacert.PSDWitness.ofVertex"] if pb.vertices is not None else []
+    return Fact("symmetry", red.describe(names, len(As)).replace("\n", "; "),
+                {"generators": [g.describe(names) for g in red.generators],
+                 "unknowns": red.unknowns, "vertices": len(As), "representatives": len(red.reps),
+                 "free": red.free}, lean,
+                usable=pb.vertices is not None,
+                missing="" if pb.vertices is not None else
+                "used by polytopic certificates only (one vertex here)")
+
+
 def discover(model, spec=None) -> Structure:
     sys_ = system(model, spec)
     facts = []

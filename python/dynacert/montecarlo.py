@@ -587,6 +587,8 @@ def run(cert, n: int | None = None, *, eps=None, beta=Fraction(1, 10 ** 6), T: f
         if verbose and (i + 1) % max(1, n // 10) == 0:
             verbose(f"  {i + 1}/{n} scenarios")
     timer.__exit__(None, None, None)    # per-run failures are caught above, so this always runs
+    if errors and len(errors) == len(scns):
+        raise ValueError(f"all {len(scns)} simulations failed; the first: {errors[0][1]}")
     return MonteCarlo(cert.name, be.name, _bounds(cert, bounds),
                       {o: np.array(v) for o, v in peaks.items()}, scns, errors, space.T, seed,
                       asdict(space.dist), time.time() - t0,

@@ -1,0 +1,114 @@
+{
+ "model": "InvertedPendulumHold",
+ "ns": "InvertedPendulumHold",
+ "method": "sector",
+ "theorem": "InvertedPendulumHold.SectorCert.certified",
+ "tube_theorem": "InvertedPendulumHold.SectorCert.tube",
+ "axioms": [
+  "Classical.choice",
+  "Quot.sound",
+  "propext"
+ ],
+ "tube_axioms": [
+  "Classical.choice",
+  "Quot.sound",
+  "propext"
+ ],
+ "bounds": {
+  "th": "71313/1000000",
+  "w": "105847/500000"
+ },
+ "region": {
+  "th": "431/5927"
+ },
+ "channels": [
+  {
+   "kind": "sector",
+   "expr": "-th + sin(th)",
+   "enters": {
+    "w": "981/100"
+   },
+   "sector": [
+    "-441/500000",
+    "0"
+   ],
+   "q": "th"
+  }
+ ],
+ "ellipsoids": [
+  {
+   "objective": "th",
+   "alpha": "8637/4399",
+   "level": "99999961/100000000",
+   "outer": "103877/100000",
+   "blocks": [
+    [
+     "th",
+     "w"
+    ]
+   ]
+  },
+  {
+   "objective": "w",
+   "alpha": "24101/9662",
+   "level": "24999889/25000000",
+   "outer": "1999991/1000000",
+   "blocks": [
+    [
+     "th",
+     "w"
+    ]
+   ]
+  }
+ ],
+ "states": [
+  "th",
+  "w"
+ ],
+ "disturbances": [
+  {
+   "name": "d",
+   "bound": "1"
+  }
+ ],
+ "fixed_point": {
+  "iterations": 2,
+  "history": [
+   {
+    "region": [
+     0.01
+    ],
+    "projections": [
+     0.07129223084629051
+    ],
+    "supports": {
+     "th": 0.07129223422101376,
+     "w": 0.21160501717988403
+    }
+   },
+   {
+    "region": [
+     0.07271806984983972
+    ],
+    "projections": [
+     0.07129419218472578
+    ],
+    "supports": {
+     "th": 0.07129419561236916,
+     "w": 0.21165083035542304
+    }
+   }
+  ]
+ },
+ "stats": {
+  "search_s": 1.1,
+  "exact_s": 0.3,
+  "lean_s": {
+   "SectorLink": 8.6,
+   "SectorM0": 6.6,
+   "SectorM1": 6.6,
+   "SectorCert": 8.3
+  }
+ },
+ "source_hash": "b0de7868672031da8409e41b6b0be4bb2dae6049eac658e6349e69486a44bb17"
+}

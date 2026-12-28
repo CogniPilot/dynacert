@@ -18,6 +18,7 @@ Untrusted: the solution is re-simulated before it is reported, as an achieved sc
 
 from __future__ import annotations
 
+import itertools
 import json
 from dataclasses import dataclass
 from pathlib import Path
@@ -26,6 +27,7 @@ import numpy as np
 import sympy as sp
 
 from .montecarlo import Scenario, ScenarioSpace
+from .scalarize import elem_name
 from .worstcase import explicit, nominal_theta
 
 _CASADI_FUNCS = ("sin", "cos", "tan", "asin", "acos", "atan", "sinh", "cosh", "tanh", "exp",
@@ -40,11 +42,17 @@ def _casadi_module():
     return m
 
 
-def _plain(name: str) -> str:
-    """rumoca's export lists input names as JSON objects ({"name": ..., "dimensions": ...})."""
-    if name.startswith("{"):
-        return json.loads(name)["name"]
-    return name
+def _plain(name: str) -> list[str]:
+    """The scalar input names of one entry of rumoca's export, which lists inputs as JSON objects
+    ({"name": ..., "dimensions": ...}): an array input is one entry for all of its components
+    (`d[1]`, `d[2]`, … row-major, as `scalarize`)."""
+    if not name.startswith("{"):
+        return [name]
+    d = json.loads(name)
+    dims = d.get("dimensions") or []
+    if not dims:
+        return [d["name"]]
+    return [elem_name(d["name"], ix) for ix in itertools.product(*(range(n) for n in dims))]
 
 
 def available() -> str | None:
@@ -83,7 +91,11 @@ class Collocation:
             str(Path(source).resolve()), model=model_name).to_casadi()
         self.rhs, self.mod = ex.rhs, ex.module
         self.states = list(ex.state_names)
-        self.inputs = [_plain(n) for n in ex.input_names]
+        self.inputs = [e for n in ex.input_names for e in _plain(n)]
+        nu = self.rhs.size1_in(2)
+        if nu != len(self.inputs):
+            raise ValueError(f"rumoca CasADi rhs takes {nu} inputs, but the export names "
+                             f"{len(self.inputs)} ({', '.join(self.inputs)})")
         self.params = list(ex.parameter_names)
         want = [v.name for v in model.states]
         if sorted(self.states) != sorted(want):

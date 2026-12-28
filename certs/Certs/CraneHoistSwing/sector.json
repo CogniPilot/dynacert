@@ -1,0 +1,148 @@
+{
+ "model": "CraneHoistSwing",
+ "ns": "CraneHoistSwing",
+ "method": "sector",
+ "theorem": "CraneHoistSwing.SectorCert.certified",
+ "tube_theorem": "CraneHoistSwing.SectorCert.tube",
+ "axioms": [
+  "Classical.choice",
+  "Quot.sound",
+  "propext"
+ ],
+ "tube_axioms": [
+  "Classical.choice",
+  "Quot.sound",
+  "propext"
+ ],
+ "bounds": {
+  "phi": "17537/500000",
+  "e": "3403/100000"
+ },
+ "region": {
+  "phi": "255/7141"
+ },
+ "channels": [
+  {
+   "kind": "sector",
+   "expr": "-phi + sin(phi)",
+   "enters": {
+    "w": "-981/100"
+   },
+   "sector": [
+    "-213/1000000",
+    "0"
+   ],
+   "q": "phi"
+  },
+  {
+   "kind": "sector",
+   "expr": "s_h*sin(phi)",
+   "enters": {
+    "w": "1"
+   },
+   "sector": [
+    "-3571/100000",
+    "3571/100000"
+   ],
+   "q": "s_h"
+  }
+ ],
+ "ellipsoids": [
+  {
+   "objective": "phi",
+   "alpha": "10288/4467",
+   "level": "24999873/25000000",
+   "outer": "1035553/1000000",
+   "blocks": [
+    [
+     "phi",
+     "w",
+     "e",
+     "v"
+    ]
+   ]
+  },
+  {
+   "objective": "e",
+   "alpha": "8637/4399",
+   "level": "3124959/3125000",
+   "outer": "1999973/1000000",
+   "blocks": [
+    [
+     "phi",
+     "w",
+     "e",
+     "v"
+    ]
+   ]
+  }
+ ],
+ "states": [
+  "phi",
+  "w",
+  "e",
+  "v"
+ ],
+ "disturbances": [
+  {
+   "name": "d_phi",
+   "bound": "1/2"
+  },
+  {
+   "name": "d_h",
+   "bound": "1/2"
+  }
+ ],
+ "fixed_point": {
+  "iterations": 3,
+  "history": [
+   {
+    "region": [
+     0.01
+    ],
+    "projections": [
+     0.03380635038200266
+    ],
+    "supports": {
+     "phi": 0.03380635065552484,
+     "e": 0.03402453228057296
+    }
+   },
+   {
+    "region": [
+     0.034482758620689655
+    ],
+    "projections": [
+     0.03500910519816056
+    ],
+    "supports": {
+     "phi": 0.03500910837257212,
+     "e": 0.0340245652711397
+    }
+   },
+   {
+    "region": [
+     0.03570928441394763
+    ],
+    "projections": [
+     0.03506945925986564
+    ],
+    "supports": {
+     "phi": 0.035069461768300746,
+     "e": 0.034024549043434896
+    }
+   }
+  ]
+ },
+ "stats": {
+  "search_s": 1.9,
+  "exact_s": 0.3,
+  "lean_s": {
+   "SectorLink": 9.4,
+   "SectorM0": 9.3,
+   "SectorM1": 9.3,
+   "SectorCert": 26.6
+  }
+ },
+ "source_hash": "3062eab79dcb0169d0d6bac30e23f2164fb128bd97ca460a7686854692e10d15"
+}

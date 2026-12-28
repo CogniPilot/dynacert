@@ -376,15 +376,24 @@ def axioms(module: str, decl: str, root: Path = REPO) -> set[str]:
 
 # --- driver -------------------------------------------------------------------------------------
 
-def lti_search(pb):
-    """Numeric search (untrusted) for the LTI certificate of a linear problem, or None."""
+def lti_search(pb, symmetry: bool = True):
+    """Numeric search (untrusted) for the LTI certificate of a linear problem, or None.
+    `symmetry`: reduce a polytopic search by the family's symmetries (`dynacert.symmetry`)."""
     rows = [o.row for o in pb.outputs]
     box = getattr(pb, "init_box", None)
     kw = {} if box is None else {"init_box": (box.G, box.rho)}
     if pb.vertices is not None:
         return lti.certify_polytopic(pb.vertices, pb.B, pb.dist_bounds, x0=pb.x0, output_rows=rows,
-                                     **kw)
+                                     symmetry=symmetry, **kw)
     return lti.certify_channels(pb.A, pb.B, pb.dist_bounds, x0=pb.x0, output_rows=rows, **kw)
+
+
+def _symmetry_record(red, names) -> dict:
+    """What the symmetry reduction did (docs/symmetry.md), for the sidecar."""
+    return {"generators": [g.describe(names) for g in red.generators],
+            "order": None if red.group is None else len(red.group),
+            "unknowns": red.unknowns, "vertices": len(red.maps),
+            "representatives": red.reps, "free": [list(f) for f in red.free]}
 
 
 def _source_hash(text: str, model: str) -> str:
@@ -440,6 +449,8 @@ def emit_and_check(m, sp_, lean_src: str, py_file: Path, mo: Path, pb, cert, plo
                      "bound": q(b.bound)} for o, b in zip(pb.outputs, cert.boxes)],
         "A": [[q(v) for v in r] for r in pb.A], "B": [[q(v) for v in r] for r in pb.B],
         "theorem": f"{m.ns}.Cert.certified", "axioms": sorted(ax),
+        **({"symmetry": _symmetry_record(cert.reduction, [c.name for c in pb.coords])}
+           if getattr(cert, "reduction", None) is not None else {}),
         "source": "source.mo",
         "source_hash": _source_hash(Path(mo).read_text(), m.name),  # staleness (§8 A1)
         # the error frame z = Σ coeff·var (states and reference inputs) in which `Cert.tube`

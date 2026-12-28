@@ -90,16 +90,22 @@ class LMI(Approach):
 
     def add_arguments(self, parser):
         parser.add_argument("--no-plots", action="store_true", help="skip certificate.png")
+        parser.add_argument("--no-symmetry", action="store_true",
+                            help="search the full polytopic LMI, without symmetry reduction")
 
-    def _search(self, prob):
-        if "lmi" not in prob.cache:
+    def _search(self, prob, symmetry: bool = True):
+        key = "lmi" if symmetry else "lmi-nosym"
+        if key not in prob.cache:
             from .. import timing
 
-            with timing.phase("linear problem"):
-                pb = pipeline.linear_problem(prob.model, prob.spec, prob.lean_src)
+            if "lmi" in prob.cache:
+                pb = prob.cache["lmi"][0]
+            else:
+                with timing.phase("linear problem"):
+                    pb = pipeline.linear_problem(prob.model, prob.spec, prob.lean_src)
             with timing.phase("LMI search"):
-                prob.cache["lmi"] = (pb, pipeline.lti_search(pb))
-        return prob.cache["lmi"]
+                prob.cache[key] = (pb, pipeline.lti_search(pb, symmetry=symmetry))
+        return prob.cache[key]
 
     def assess(self, prob) -> Assessment:
         if not prob.spec.certify:
@@ -131,8 +137,14 @@ class LMI(Approach):
                                          zip(pb.outputs, cert.boxes)})
 
     def run(self, prob, opts, verbose=print):
-        pb, cert = self._search(prob)
+        pb, cert = self._search(prob, not getattr(opts, "no_symmetry", False))
+        if cert is None:
+            return self.outcome(False, "no certificate", "the LMI search found no certificate")
         verbose(f"search: α = {float(cert.alpha):.4g}, level = {float(cert.level):.6g}")
+        red = getattr(cert, "reduction", None)
+        if red is not None:
+            verbose("symmetry: " + red.describe([c.name for c in pb.coords]).replace(
+                "\n", "\n          "))
         res = pipeline.emit_and_check(prob.model, prob.spec, prob.lean_src, prob.py_file,
                                       prob.mo, pb, cert, plots=not opts.no_plots,
                                       verbose=verbose, root=prob.root)

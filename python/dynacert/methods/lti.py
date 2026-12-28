@@ -344,13 +344,39 @@ class PolytopicCertificate:
     witnesses: list  # one (L, d) per vertex
     boxes: list
     V0: Fraction | None = None   # bound on V over the initial set (`init_box` only)
+    # per vertex: None (its own witness) or a `symmetry.VertexMap` from its representative,
+    # whose witness is the congruence `witnesses[rep]` (Lean: `PSDWitness.ofVertex`)
+    orbits: list | None = None
+    reduction: object | None = None
 
 
 def certify_polytopic(As: list[Mat], B: Mat, deltas, x0: Vec | None = None, outputs=None,
                       alphas=None, output_rows=None, init_box=None,
-                      funnel_slack=Fraction(1, 10)) -> PolytopicCertificate | None:
+                      funnel_slack=Fraction(1, 10),
+                      symmetry: bool = True) -> PolytopicCertificate | None:
     """Common `P` for all vertices `As`; per-channel peak bounds `|wⱼ| ≤ δⱼ`. `init_box` and
-    `funnel_slack` as in `certify_channels`."""
+    `funnel_slack` as in `certify_channels`.
+
+    With `symmetry`, signed-permutation symmetries of the family are detected
+    (`dynacert.symmetry`): `P` is restricted to the commutant and the LMI is solved at one
+    vertex per orbit, split into blocks. This is lossless, and the other vertices' witnesses
+    are congruences of their representative's. Falls back to the full problem if the reduced
+    one finds nothing. Not used with `init_box`."""
+    if symmetry and init_box is None and len(As) > 1:
+        from .. import symmetry as sym
+
+        red = sym.find(As, B, deltas, x0)
+        if red is not None:
+            c = _certify_polytopic(As, B, deltas, x0, outputs, alphas, output_rows, None,
+                                   funnel_slack, red)
+            if c is not None:
+                return c
+    return _certify_polytopic(As, B, deltas, x0, outputs, alphas, output_rows, init_box,
+                              funnel_slack, None)
+
+
+def _certify_polytopic(As, B, deltas, x0, outputs, alphas, output_rows, init_box,
+                       funnel_slack, red):
     n = len(As[0])
     deltas = [Fraction(d) for d in deltas]
     x0 = x0 or [Fraction(0)] * n
@@ -361,16 +387,33 @@ def certify_polytopic(As: list[Mat], B: Mat, deltas, x0: Vec | None = None, outp
     d2 = np.array([float(d * d) for d in deltas])
 
     def step(a, cap):
-        sol = _solve_polytopic_lmi(Afs, Bf, float(a), d2,
-                                   init=None if init_box is None else (x0, *init_box), cap=cap)
+        if red is not None:
+            from .. import symmetry as sym
+
+            sol = sym.solve_reduced(red, As, B, float(a), d2)
+        else:
+            sol = _solve_polytopic_lmi(Afs, Bf, float(a), d2,
+                                       init=None if init_box is None else (x0, *init_box),
+                                       cap=cap)
         if sol is None:
             return None
         Pf, gf = sol
         alpha = exact.frac(a)
         P = [[exact.frac((Pf[i][j] + Pf[j][i]) / 2) for j in range(n)] for i in range(n)]
         gammas = [exact.frac(g * 1.001 + 1e-9) for g in gf]
-        Ws = [exact.psd_witness(channel_lmi(A, B, P, alpha, gammas)) for A in As]
-        if any(W is None for W in Ws):
+        if red is None:
+            Ws = [exact.psd_witness(channel_lmi(A, B, P, alpha, gammas)) for A in As]
+        else:
+            P, gammas = red.project(P), red.invariant_gammas(gammas)
+            Ws = [None] * len(As)
+            for r in red.reps:
+                Ws[r] = exact.psd_witness(channel_lmi(As[r], B, P, alpha, gammas))
+                if Ws[r] is None:
+                    return None
+            if not all(sym.check_map(mp, As[mp.rep], As[i], B, P, gammas)
+                       for i, mp in enumerate(red.maps) if mp is not None):
+                return None
+        if any(Ws[i] is None for i in range(len(As)) if red is None or red.maps[i] is None):
             return None
         budget = sum((g * d * d for g, d in zip(gammas, deltas)), Fraction(0))
         level, v0 = _level(P, budget / alpha, x0, init_box)
@@ -384,6 +427,11 @@ def certify_polytopic(As: list[Mat], B: Mat, deltas, x0: Vec | None = None, outp
         best = _funnel_search(step, spectral_alphas(As), init_box, funnel_slack)
     if best is None:
         return None
+    if red is not None:     # non-representatives: congruences of their representative's witness
+        from .. import symmetry as sym
+
+        best["Ws"] = [W if mp is None else sym.derived_witness(best["Ws"][mp.rep], mp)
+                      for W, mp in zip(best["Ws"], red.maps)]
     if output_rows is not None:
         boxes = [box_bound(best["P"], best["level"], r) for r in output_rows]
     else:
@@ -391,4 +439,5 @@ def certify_polytopic(As: list[Mat], B: Mat, deltas, x0: Vec | None = None, outp
         boxes = [box_bound(best["P"], best["level"], i) for i in outputs]
     return PolytopicCertificate(best["P"], best["alpha"], best["gammas"], deltas, best["budget"],
                                 best["level"], best["Ws"], boxes,
-                                best["V0"] if init_box is not None else None)
+                                best["V0"] if init_box is not None else None,
+                                None if red is None else red.maps, red)

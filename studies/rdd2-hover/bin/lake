@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# lake shim: put this directory first on PATH and every `lake` call DynaCert makes goes through
+# the shared Lean lock and an 8 GB memory cap. Wall time and peak memory are appended to
+# ../work/lake-time.log.
+set -euo pipefail
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+mkdir -p "$here/work"
+log="$here/work/lake-time.log"
+real_lake="${DYNACERT_REAL_LAKE:-$HOME/.elan/bin/lake}"
+echo "=== $(date -Is) lake $*" >> "$log"
+exec "$here/lean-capped.sh" -m 8G bash -c '
+  /usr/bin/time -v -a -o "$0" "$1" "${@:2}"; rc=$?
+  echo "cgroup memory.peak: $(cat /sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup)/memory.peak 2>/dev/null)" >> "$0"
+  exit $rc' "$log" "$real_lake" "$@"

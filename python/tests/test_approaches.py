@@ -41,7 +41,8 @@ def test_simulation_approaches_find_the_certificate():
     for name in ("montecarlo", "falsify"):
         a = approaches.assess(name, prob)
         if a.feasible:
-            assert any("ClosedLoop.Cert.certified" in n for n in a.notes)
+            # the tightest current bound per output: here polyhedral's, tighter than lmi's
+            assert any("compares against the current certified bounds" in n for n in a.notes)
         else:
             assert "binding" in a.notes[0]
     assert approaches.assess("falsify", prob).details.get("adjoint") in (True, None)

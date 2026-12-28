@@ -82,6 +82,19 @@ class Problem:
             self.cache["certificate"] = cert
         return self.cache["certificate"]
 
+    def kept(self) -> dict:
+        """Per output, the tightest current bound of any method, `{output: {"bound",
+        "method"}}` (certificates.json); empty when there is none."""
+        from . import certindex
+
+        try:
+            if not self.cert_dir.exists():
+                return {}
+            idx = certindex.load(self.cert_dir, self.model.ns)
+            return certindex.kept(idx["certificates"], self.source_hash)
+        except (OSError, ValueError, KeyError):
+            return {}
+
     @property
     def source_hash(self) -> str:
         """sha256 of this model's source text and name (recorded in every sidecar)."""

@@ -14,6 +14,7 @@ a lower bound on the true worst case. Bounds are the Lean-checked kept bounds fr
 | [`GimbalThreeAxis`](GimbalThreeAxis.mo) | Arrays, coupled matrix, per-axis bounds | \|th[1]\| ≤ 0.0712, \|th[2]\| ≤ 0.0576, \|th[3]\| ≤ 0.0627 | 0.0534, 0.0191, 0.0227 (MC) |
 | [`PlotterXYTracking`](PlotterXYTracking.mo) | Array reference chain | \|e[1]\| ≤ 0.0762, \|e[2]\| ≤ 0.0578, \|ev[1]\| ≤ 0.2185, \|ev[2]\| ≤ 0.2207 | 0.0625, 0.0200, 0.1766, 0.0712 |
 | [`PayloadLiftUncertain`](PayloadLiftUncertain.mo) | Two uncertain parameters, 4 corners | \|z\| ≤ 0.0708, \|w\| ≤ 0.2115 | 0.0625, 0.1817 |
+| [`CartRingUncertain`](CartRingUncertain.mo) | Detected symmetry (dihedral, order 8): 16 corners → 6 orbit LMIs, `P` 36 → 9 unknowns ([symmetry.md](../../docs/symmetry.md)) | \|xᵢ\| ≤ 0.3357 each | 0.0914 (simulated peak during certification; validators not run) |
 | [`OvenWarmStartFunnel`](OvenWarmStartFunnel.mo) | Initial box, shrinking funnel | \|T\| ≤ 2.418 | Validators skip the box (see below) |
 | [`DockingAllAnnotations`](DockingAllAnnotations.mo) | Reference, disturbance, uncertain parameter and initial box together | \|e\| ≤ 0.1195, \|ev\| ≤ 0.1646 | Validators skip the box (see below) |
 | [`MotorCommandOutput`](MotorCommandOutput.mo) | Algebraic certified output | \|w\| ≤ 1.160, \|u\| ≤ 2.321 | 1.047, 2.094 |
@@ -64,17 +65,16 @@ Each is rejected with a named reason. Most have a certifiable twin above.
 
 ## [Known failures](known-failures/)
 
-These look as if they should certify, but hit bugs in the sector and compose emitters. They're kept as
-repros, each with the cause in its header. See "Known defects" in
-[docs/capabilities.md](../../docs/capabilities.md).
+These were repros for bugs in the sector and compose emitters. Since 2026-11-07 all five
+certify; see "Known defects" in [docs/capabilities.md](../../docs/capabilities.md).
 
-| Model | Failure |
-|---|---|
-| `InvertedPendulumHold` | `reduced() failed without generators`: no algebraic variables |
-| `CraneHoistSwing` | `Unknown identifier hR0`: one region coordinate. `compose`: ADMM failed |
-| `TiltedThrustHeave` | Accepted at assessment, then rejected at run time |
-| `TwoAxisTiltHeave` | `Type mismatch` in the generated certificate |
-| `CraneTwoAxisSwing` | The same `Type mismatch`. `compose`: ADMM failed |
+| Model | Was | Now |
+|---|---|---|
+| `InvertedPendulumHold` | `reduced() failed without generators`: no algebraic variables | `sector` certifies |
+| `CraneHoistSwing` | `Unknown identifier hR0`: one region coordinate. `compose`: ADMM failed | `sector` and `compose` certify |
+| `TiltedThrustHeave` | Accepted at assessment, then rejected at run time | `sector` certifies (region on `th`, `s`) |
+| `TwoAxisTiltHeave` | `Type mismatch` in the generated certificate | `sector` and `compose` certify |
+| `CraneTwoAxisSwing` | The same `Type mismatch`. `compose`: ADMM failed | `sector` and `compose` certify |
 
 **About the initial-box rows:** the validators don't sample `initialSet` boxes, so their peaks say
 nothing about the box and aren't quoted. `view tube` does simulate from the box.

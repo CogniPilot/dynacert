@@ -21,7 +21,16 @@ ANALYSIS = "analysis"
 
 def discover(prob):
     if "structure" not in prob.cache:
-        prob.cache["structure"] = structure_mod.discover(prob.model, prob.spec)
+        s = structure_mod.discover(prob.model, prob.spec)
+        if s.of("linear") and prob.spec.certify and prob.lean_src is not None:
+            try:   # symmetry needs the linear problem in error coordinates
+                fact = structure_mod.symmetry(
+                    pipeline.linear_problem(prob.model, prob.spec, prob.lean_src))
+            except (pipeline.CertError, ValueError):
+                fact = None
+            if fact is not None:
+                s.facts.append(fact)
+        prob.cache["structure"] = s
     return prob.cache["structure"]
 
 

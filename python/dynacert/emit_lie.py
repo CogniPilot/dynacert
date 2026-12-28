@@ -203,7 +203,11 @@ def search(kp, kd, kR, mu, r0, delta, alphas=None, Ds=None):
     Ds = Ds or [Fraction(1, 1000) * k for k in (1, 2, 3, 5, 7, 10, 15, 20, 30, 50, 70, 100)]
     best = None
     for a in alphas:
-        Pv, g, pn_ = cp.Variable((9, 9), symmetric=True), cp.Variable(), cp.Variable()
+        # A = Â ⊗ I₃ and B = b̂ ⊗ I₃ commute with SO(3) acting on each 3-vector block, so the
+        # storage is searched in the commutant P = P̂ ⊗ I₃ (6 unknowns, not 45). Lossless by
+        # averaging over SO(3) (dynacert.symmetry; Lean: Linear.Symmetry, omega_cancels).
+        Ph, g, pn_ = cp.Variable((3, 3), symmetric=True), cp.Variable(), cp.Variable()
+        Pv = cp.kron(Ph, np.eye(3))
         M = cp.bmat([[Af.T @ Pv + Pv @ Af + a * Pv, Pv @ Bf], [Bf.T @ Pv, -g * np.eye(3)]])
         prob = cp.Problem(cp.Minimize(pn_ + g),
                           [M << -1e-6 * np.eye(12), Pv >> np.eye(9), Pv << pn_ * np.eye(9)])
@@ -211,9 +215,11 @@ def search(kp, kd, kR, mu, r0, delta, alphas=None, Ds=None):
             prob.solve()
         except Exception:  # noqa: BLE001 - solver failure means no candidate at this α
             continue
-        if Pv.value is None:
+        if Ph.value is None:
             continue
-        P = [[exact.frac((Pv.value[i][j] + Pv.value[j][i]) / 2, 10 ** 6) for j in range(9)]
+        Phat = [[exact.frac((Ph.value[i][j] + Ph.value[j][i]) / 2, 10 ** 6) for j in range(3)]
+                for i in range(3)]
+        P = [[Phat[i // 3][j // 3] if i % 3 == j % 3 else Fraction(0) for j in range(9)]
              for i in range(9)]
         alpha = exact.frac(a)
         gamma = exact.frac(float(g.value) * 1.01 + 1e-6)

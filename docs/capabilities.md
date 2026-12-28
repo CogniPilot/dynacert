@@ -13,7 +13,7 @@ claimed.
 | Certificate methods | 8 (`lmi`, `polyhedral`, `switched`, `layered`, `sector`, `compose`, `funnel`, `lie`) |
 | Certificates in the repo | 73, across 65 models |
 | Annotated example models | `examples/`, including the 18 new certified ones in `examples/capabilities/` |
-| Python tests | 108 of 109 pass (the failure is listed under [Known defects](#known-defects)) |
+| Python tests | 114 of 114 pass with the rumoca Python binding (without it, 2 CLI tests fail and 2 skip) |
 | Axioms allowed in a theorem | `propext`, `Classical.choice`, `Quot.sound`; the pipeline audits every theorem |
 
 ## What a result means
@@ -61,6 +61,12 @@ arrays, and outputs are named `e[1]`, `e[2]`, and so on.
 | `compose` | As `sector`, across a cut | Automatic cut, per-block LMIs solved by ADMM (or `--solver central`), supply rates | `ComposeCert.certified` | Several minutes |
 | `funnel` | `ẋ = Ax + Σ a sin(x_k) + c(t) + Bw` along a polynomial path, on a finite horizon | Piecewise-polynomial `P(t)`, univariate SOS | `FunnelCert.certified` | 2 min at 8 segments |
 | `lie` | SE₂(3) vehicle, body-frame PD, coasting reference on a circular orbit, inverse-square gravity | Log-error tube in the Lie algebra | `LieCert.certified` | 30 s |
+
+Symmetry: `lmi` and `switched` detect signed-permutation symmetries of the vertex family
+(identical components, mirror images) and solve one LMI per vertex orbit, with `P` in the
+commutant. Lean then checks one PSD witness per orbit, and the other vertices follow by
+congruence (`PSDWitness.ofVertex`). The reduction is lossless. Pass `--no-symmetry` for the full
+problem. See [symmetry.md](symmetry.md); added 2026-11-07, after this review.
 
 Times are from today's runs on the shared machine with the library already built. Larger models take
 longer: the planar quadrotor takes about 3.5 minutes in Lean (docs/sector.md).
@@ -158,29 +164,33 @@ New methods are plugins: see [approaches.md](approaches.md).
 
 ## Known defects
 
-Found during this review. None is fixed. None is a soundness problem: they stop a certificate or
-weaken evidence, and can't produce a wrong theorem. Repros are in
-[examples/capabilities/known-failures/](../examples/capabilities/known-failures/).
+Found during this review. None is a soundness problem: they stop a certificate or weaken
+evidence, and can't produce a wrong theorem. Repros are in
+[examples/capabilities/known-failures/](../examples/capabilities/known-failures/); all five now
+certify. Fixed on 2026-11-07 unless marked open.
 
-| # | Defect | Effect | Where |
-|---|---|---|---|
-| 1 | `Model.var` is defined twice; the second raises `KeyError` instead of returning `None` | `layered` crashes on array models; the one failing test | `python/dynacert/model.py:81`, `:110` |
-| 2 | `_lin_comb` calls `sympy.reduced` with no generators | `sector` fails on models with no algebraic variables (`InvertedPendulumHold`) | `python/dynacert/emit_sector.py:130` |
-| 3 | The generated `obtain hR0 := hR` doesn't bind `hR0` | `sector` fails to build with exactly one region coordinate (`CraneHoistSwing`) | `python/dynacert/emit_sector.py:462` |
-| 4 | Generated `Type mismatch` at line 94 of `SectorCert.lean` / `ComposeCert.lean`; cause not diagnosed | `TwoAxisTiltHeave`, `CraneTwoAxisSwing` | `python/dynacert/emit_sector.py` |
-| 5 | Assessment accepts, and the run rejects: "linear factors in bounded channels need a region coordinate" | `TiltedThrustHeave` | `python/dynacert/sector.py:746` |
-| 6 | `compose`: "ADMM failed for objective e" (`--solver central` not tried on these) | `CraneHoistSwing`, `CraneTwoAxisSwing` | `python/dynacert/approaches/sector.py:263` |
-| 7 | `montecarlo` and `falsify` don't sample `initialSet` boxes | Bounds with an initial box look very loose (`OvenWarmStartFunnel`: 0.177 against 2.418), and the box goes unexercised | `python/dynacert/montecarlo.py` |
-| 8 | Validators default to `T = 10` and ignore `horizon` | `RobotArmSwingFunnel` reports 0.0246 from outside its [0, 2] claim; on [0, 2] it is 0.0056 | `python/dynacert/approaches/monte_carlo.py` |
-| 9 | Validators compare with the `lmi` bound when a tighter kept bound exists | `ThreeZoneRadiant` shows 0.71, not 0.997 | `certificate_note` in `approaches/monte_carlo.py` |
-| 10 | Collocation fails on array disturbances: `'d[1]' is not in list` | `falsify` exits 1 on `GimbalThreeAxis`, `QuaternionAttitudeReport`; earlier stages do finish | `python/dynacert/collocation.py` (location inferred) |
-| 11 | `falsify` fails on explicit `time` in equations: `NameError: name 't' is not defined` | `RobotArmSwingFunnel` | sympy lambdify path (location not traced) |
-| 12 | `falsify` didn't finish on `GeoServicerTracking` within 500 s; both validators timed out on `ValveGainTwoSwitches` | No worst-case evidence for those; causes not diagnosed | |
-| 13 | `view plots` and `tube` need an `lmi` certificate | `view` says "no current certificate" on a model certified by `switched` | `python/dynacert/approaches/tube.py` |
-| 14 | `--plot` falls back to `./<Model>_plots/` for models certified only by a non-`lmi` method, not their certificate directory | Stray folders in the repo root | `python/dynacert/cli.py:641` |
-| 15 | `funnel` and pre-index certificates aren't all in `certificates.json` | `PendulumPID`, `ClosedLoopUncertain` are missing from the index | `certs/Certs/` |
-| 16 | `Dynacert.lean` doesn't import `Nonlinear/{TrigBounds,FunnelLink,UnivariateSOS,SOSFunnel}` or `Lie/QuatFn` | `lake build Dynacert` skips them; certificates still pull them in | `Dynacert.lean` |
-| 17 | The README and `examples/README.md` undercount models and omit `horizon` and `nominal` | Docs lag the code | |
+| # | Defect | Status |
+|---|---|---|
+| 1 | `Model.var` was defined twice; the second raised `KeyError` instead of returning `None`, so `layered` crashed on array models | Fixed: the lenient lookup is `Model.find` (`python/dynacert/model.py`) |
+| 2 | `_lin_comb` called `sympy.reduced` with no generators, so `sector` failed on models with no algebraic variables (`InvertedPendulumHold`) | Fixed: no divisors or generators is handled directly (`emit_sector.py`) |
+| 3 | A generated `obtain hR0 := hR` didn't bind `hR0`. Lean's `obtain x := h` doesn't rename a local hypothesis, so every one-name destructure was affected (`CraneHoistSwing`) | Fixed: `_obtain` emits `have x := h` for one name, in every emitter |
+| 4 | Generated `Type mismatch` at line 94 of `SectorCert.lean` / `ComposeCert.lean` (`TwoAxisTiltHeave`, `CraneTwoAxisSwing`) | No longer reproduces; both certify with `sector` and `compose`. Cause not isolated. Atom and region order also depended on `PYTHONHASHSEED`; it is now sorted (`sector.py`) |
+| 5 | "linear factors in bounded channels need a region coordinate" on `F·(cos θ − 1)` (`TiltedThrustHeave`) | Fixed: `F` becomes a region coordinate, with a Lean bound from the region (`sector.py`, `emit_sector.py`) |
+| 6 | `compose`: "ADMM failed for objective e" (`CraneHoistSwing`, `CraneTwoAxisSwing`) | No longer reproduces: the central-SDP fallback closes both |
+| 7 | `montecarlo` and `falsify` don't sample `initialSet` boxes, so bounds with an initial box look loose (`OvenWarmStartFunnel`) and the box goes unexercised | **Open** |
+| 8 | Validators defaulted to `T = 10` and ignored `horizon` (`RobotArmSwingFunnel`) | Fixed: `--T` defaults to the spec's `horizon`, else 10; on [0, 2] the peak is 0.0056 |
+| 9 | Validators compared with the `lmi` bound when a tighter kept bound existed (`ThreeZoneRadiant`) | Fixed: they compare with the tightest current bound per output |
+| 10 | Collocation failed on array disturbances: `'d[1]' is not in list` (`GimbalThreeAxis`, `QuaternionAttitudeReport`) | Fixed in dynacert: array inputs are expanded per component. rumoca's CasADi `rhs` still takes `u` as 1×1 for `input Real d[3]`, so collocation is skipped with that message and `falsify` finishes with adjoint and cross-entropy. **Open in rumoca** |
+| 11 | `falsify` and `montecarlo --backend sympy` failed on explicit `time`: `NameError: name 't' is not defined` (`RobotArmSwingFunnel`) | Fixed: the sympy simulator passes time. The adjoint reports time-varying models as not applicable, so `falsify` uses cross-entropy |
+| 12 | `falsify` didn't finish on `GeoServicerTracking` within 500 s; both validators timed out on `ValveGainTwoSwitches` | **Open**; causes not diagnosed |
+| 13 | `view plots` and `tube` need an `lmi` certificate: `view` says "no current certificate" on a model certified by `switched` | **Open** |
+| 14 | `--plot` fell back to `./<Model>_plots/` for models certified only by a non-`lmi` method | Fixed: any current certificate puts plots in its certificate directory (`cli.py`) |
+| 15 | `funnel` and pre-index certificates aren't all in `certificates.json` (`PendulumPID`, `ClosedLoopUncertain`) | **Open** |
+| 16 | `Dynacert.lean` didn't import `Nonlinear/{TrigBounds,FunnelLink,UnivariateSOS,SOSFunnel}` or `Lie/QuatFn` | Fixed; `lake build Dynacert` succeeds |
+| 17 | The README and `examples/README.md` undercount models and omit `horizon` and `nominal` | **Open** |
+
+A run where every simulation fails now reports the first error instead of crashing in the
+summary.
 
 Not checked in this review: a full `lake build` (skipped because of the machine's memory limit), so
 each new certificate was built on its own target. Existing certificates weren't rebuilt.
@@ -196,5 +206,6 @@ each new certificate was built on its own target. Existing certificates weren't 
 | Tubes and funnels | [tube.md](tube.md) |
 | Monte Carlo and falsification | [montecarlo.md](montecarlo.md) |
 | Structure discovery | [structure.md](structure.md) |
+| Symmetry reduction of vertex LMIs | [symmetry.md](symmetry.md) |
 | The rule "no new proof per model" | [generality.md](generality.md) |
 | Examples | [../examples/capabilities/README.md](../examples/capabilities/README.md), [../examples/README.md](../examples/README.md) |

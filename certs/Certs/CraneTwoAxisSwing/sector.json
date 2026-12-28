@@ -1,0 +1,210 @@
+{
+ "model": "CraneTwoAxisSwing",
+ "ns": "CraneTwoAxisSwing",
+ "method": "sector",
+ "theorem": "CraneTwoAxisSwing.SectorCert.certified",
+ "tube_theorem": "CraneTwoAxisSwing.SectorCert.tube",
+ "axioms": [
+  "Classical.choice",
+  "Quot.sound",
+  "propext"
+ ],
+ "tube_axioms": [
+  "Classical.choice",
+  "Quot.sound",
+  "propext"
+ ],
+ "bounds": {
+  "phi1": "1403/40000",
+  "phi2": "5261/250000",
+  "e": "3403/100000"
+ },
+ "region": {
+  "phi1": "256/7169",
+  "phi2": "211/9844"
+ },
+ "channels": [
+  {
+   "kind": "sector",
+   "expr": "-phi1 + sin(phi1)",
+   "enters": {
+    "w1": "-981/100"
+   },
+   "sector": [
+    "-213/1000000",
+    "0"
+   ],
+   "q": "phi1"
+  },
+  {
+   "kind": "sector",
+   "expr": "s_h*sin(phi1)",
+   "enters": {
+    "w1": "1"
+   },
+   "sector": [
+    "-3571/100000",
+    "3571/100000"
+   ],
+   "q": "s_h"
+  },
+  {
+   "kind": "sector",
+   "expr": "-phi2 + sin(phi2)",
+   "enters": {
+    "w2": "-981/100"
+   },
+   "sector": [
+    "-77/1000000",
+    "0"
+   ],
+   "q": "phi2"
+  },
+  {
+   "kind": "sector",
+   "expr": "s_h*sin(phi2)",
+   "enters": {
+    "w2": "1"
+   },
+   "sector": [
+    "-4287/200000",
+    "4287/200000"
+   ],
+   "q": "s_h"
+  }
+ ],
+ "ellipsoids": [
+  {
+   "objective": "phi1",
+   "alpha": "10288/4467",
+   "level": "99999449/100000000",
+   "outer": "517753/500000",
+   "blocks": [
+    [
+     "phi1",
+     "w1",
+     "phi2",
+     "w2",
+     "e",
+     "v"
+    ]
+   ]
+  },
+  {
+   "objective": "phi2",
+   "alpha": "10288/4467",
+   "level": "19999551/20000000",
+   "outer": "41457/40000",
+   "blocks": [
+    [
+     "phi1",
+     "w1",
+     "phi2",
+     "w2",
+     "e",
+     "v"
+    ]
+   ]
+  },
+  {
+   "objective": "e",
+   "alpha": "8637/4399",
+   "level": "99998637/100000000",
+   "outer": "499993/250000",
+   "blocks": [
+    [
+     "phi1",
+     "w1",
+     "phi2",
+     "w2",
+     "e",
+     "v"
+    ]
+   ]
+  }
+ ],
+ "states": [
+  "phi1",
+  "w1",
+  "phi2",
+  "w2",
+  "e",
+  "v"
+ ],
+ "disturbances": [
+  {
+   "name": "d1",
+   "bound": "1/2"
+  },
+  {
+   "name": "d2",
+   "bound": "3/10"
+  },
+  {
+   "name": "d_h",
+   "bound": "1/2"
+  }
+ ],
+ "fixed_point": {
+  "iterations": 3,
+  "history": [
+   {
+    "region": [
+     0.01,
+     0.01
+    ],
+    "projections": [
+     0.033806356902276416,
+     0.020479850744655786
+    ],
+    "supports": {
+     "phi1": 0.033806357766875524,
+     "phi2": 0.020479851730531032,
+     "e": 0.03402467396685967
+    }
+   },
+   {
+    "region": [
+     0.034482758620689655,
+     0.02088941531172607
+    ],
+    "projections": [
+     0.035009125703450716,
+     0.02101410898254419
+    ],
+    "supports": {
+     "phi1": 0.035009134587774125,
+     "phi2": 0.021014111936567374,
+     "e": 0.034024650304195825
+    }
+   },
+   {
+    "region": [
+     0.03570930394755196,
+     0.02143437626980902
+    ],
+    "projections": [
+     0.03506945971200232,
+     0.021040852696898912
+    ],
+    "supports": {
+     "phi1": 0.03506946073744967,
+     "phi2": 0.02104085649176906,
+     "e": 0.034024524372232044
+    }
+   }
+  ]
+ },
+ "stats": {
+  "search_s": 2.7,
+  "exact_s": 0.5,
+  "lean_s": {
+   "SectorLink": 10.6,
+   "SectorM0": 18.3,
+   "SectorM1": 18.3,
+   "SectorM2": 17.5,
+   "SectorCert": 9.1
+  }
+ },
+ "source_hash": "7c4018dfd55590a450f789f70f099e869238fe9a724afc9d3e1419ab96634eda"
+}

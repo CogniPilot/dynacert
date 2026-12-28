@@ -637,7 +637,7 @@ def _figures_multi(runs, opts, prob, say) -> list:
     files = []
     if opts.plot is not None:
         d = Path(opts.plot) if opts.plot else (
-            prob.cert_dir / "plots" if prob.certificate() is not None
+            prob.cert_dir / "plots" if prob.certificate() is not None or prob.kept()
             else Path.cwd() / f"{prob.name}_plots")
         fmts = [f.strip() for f in opts.format.split(",") if f.strip()]
         # a directory given by the user may be shared by several models: name files by model

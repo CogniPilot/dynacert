@@ -1,0 +1,48 @@
+{
+ "model": "Rdd2Hover",
+ "certificates": [
+  {
+   "method": "compose",
+   "theorem": "Rdd2Hover.ComposeCert.certified",
+   "file": "ComposeCert.lean",
+   "sidecar": "compose.json",
+   "bounds": {
+    "e_x": "100923/1000000",
+    "e_y": "100959/1000000",
+    "e_z": "6601/200000",
+    "qx": "14007/1000000",
+    "qy": "6997/500000"
+   },
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "source_hash": "3f606bd09ca4255049b7d66569fe44b3beee484d325a1b4e2a6c43f14fa148c5",
+   "time": "2026-11-11T16:00:34"
+  }
+ ],
+ "source_hash": "3f606bd09ca4255049b7d66569fe44b3beee484d325a1b4e2a6c43f14fa148c5",
+ "kept": {
+  "e_x": {
+   "bound": "100923/1000000",
+   "method": "compose"
+  },
+  "e_y": {
+   "bound": "100959/1000000",
+   "method": "compose"
+  },
+  "e_z": {
+   "bound": "6601/200000",
+   "method": "compose"
+  },
+  "qx": {
+   "bound": "14007/1000000",
+   "method": "compose"
+  },
+  "qy": {
+   "bound": "6997/500000",
+   "method": "compose"
+  }
+ }
+}

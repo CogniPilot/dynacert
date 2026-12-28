@@ -1,0 +1,33 @@
+{
+ "model": "InvertedPendulumHold",
+ "certificates": [
+  {
+   "method": "sector",
+   "theorem": "InvertedPendulumHold.SectorCert.certified",
+   "file": "SectorCert.lean",
+   "sidecar": "sector.json",
+   "bounds": {
+    "th": "71313/1000000",
+    "w": "105847/500000"
+   },
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "source_hash": "b0de7868672031da8409e41b6b0be4bb2dae6049eac658e6349e69486a44bb17",
+   "time": "2026-11-07T22:50:42"
+  }
+ ],
+ "source_hash": "b0de7868672031da8409e41b6b0be4bb2dae6049eac658e6349e69486a44bb17",
+ "kept": {
+  "th": {
+   "bound": "71313/1000000",
+   "method": "sector"
+  },
+  "w": {
+   "bound": "105847/500000",
+   "method": "sector"
+  }
+ }
+}

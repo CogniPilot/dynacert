@@ -1,0 +1,33 @@
+{
+ "model": "TiltedThrustHeave",
+ "certificates": [
+  {
+   "method": "sector",
+   "theorem": "TiltedThrustHeave.SectorCert.certified",
+   "file": "SectorCert.lean",
+   "sidecar": "sector.json",
+   "bounds": {
+    "z": "30449/500000",
+    "th": "21893/1000000"
+   },
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "source_hash": "36c79b420756ce01b7c1da50816d4e1de52d1a9f82b979ce14dc51705791271c",
+   "time": "2026-11-07T23:02:43"
+  }
+ ],
+ "source_hash": "36c79b420756ce01b7c1da50816d4e1de52d1a9f82b979ce14dc51705791271c",
+ "kept": {
+  "z": {
+   "bound": "30449/500000",
+   "method": "sector"
+  },
+  "th": {
+   "bound": "21893/1000000",
+   "method": "sector"
+  }
+ }
+}

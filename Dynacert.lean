@@ -5,10 +5,15 @@ import Dynacert.Core.Tube
 import Dynacert.Linear.LTI
 import Dynacert.Linear.Channels
 import Dynacert.Linear.Polytopic
+import Dynacert.Linear.Symmetry
 import Dynacert.Linear.Supply
 import Dynacert.Examples.MassSpringDamper.Model
 import Dynacert.Examples.MassSpringDamper.Cert
 import Dynacert.Nonlinear.Enclosure
+import Dynacert.Nonlinear.TrigBounds
+import Dynacert.Nonlinear.UnivariateSOS
+import Dynacert.Nonlinear.SOSFunnel
+import Dynacert.Nonlinear.FunnelLink
 import Dynacert.Lie.LogErrorWithin
 import Dynacert.Lie.LogTube
 import Dynacert.Lie.SO3
@@ -30,3 +35,4 @@ import Dynacert.Sector.Atoms
 import Dynacert.Normal.QC
 import Dynacert.Lie.NormalTube
 import Dynacert.Lie.Field
+import Dynacert.Lie.QuatFn

@@ -1,0 +1,220 @@
+{
+ "model": "CraneHoistSwing",
+ "ns": "CraneHoistSwing",
+ "method": "compose",
+ "theorem": "CraneHoistSwing.ComposeCert.certified",
+ "tube_theorem": "CraneHoistSwing.ComposeCert.tube",
+ "axioms": [
+  "Classical.choice",
+  "Quot.sound",
+  "propext"
+ ],
+ "tube_axioms": [
+  "Classical.choice",
+  "Quot.sound",
+  "propext"
+ ],
+ "bounds": {
+  "phi": "17539/500000",
+  "e": "34033/1000000"
+ },
+ "region": {
+  "phi": "256/7169"
+ },
+ "channels": [
+  {
+   "kind": "sector",
+   "expr": "-phi + sin(phi)",
+   "enters": {
+    "w": "-981/100"
+   },
+   "sector": [
+    "-213/1000000",
+    "0"
+   ],
+   "q": "phi"
+  },
+  {
+   "kind": "sector",
+   "expr": "s_h*sin(phi)",
+   "enters": {
+    "w": "1"
+   },
+   "sector": [
+    "-3571/100000",
+    "3571/100000"
+   ],
+   "q": "s_h"
+  }
+ ],
+ "ellipsoids": [
+  {
+   "objective": "phi",
+   "alpha": "10288/4467",
+   "level": "24999873/25000000",
+   "outer": "1035311/1000000",
+   "blocks": [
+    [
+     "phi",
+     "w"
+    ],
+    [
+     "e",
+     "v"
+    ]
+   ]
+  },
+  {
+   "objective": "e",
+   "alpha": "8637/4399",
+   "level": "99999987/100000000",
+   "outer": "1999999/1000000",
+   "blocks": [
+    [
+     "phi",
+     "w"
+    ],
+    [
+     "e",
+     "v"
+    ]
+   ]
+  }
+ ],
+ "states": [
+  "phi",
+  "w",
+  "e",
+  "v"
+ ],
+ "disturbances": [
+  {
+   "name": "d_phi",
+   "bound": "1/2"
+  },
+  {
+   "name": "d_h",
+   "bound": "1/2"
+  }
+ ],
+ "fixed_point": {
+  "iterations": 3,
+  "history": [
+   {
+    "region": [
+     0.01
+    ],
+    "projections": [
+     0.0338064093564772
+    ],
+    "supports": {
+     "phi": 0.033806418720935226,
+     "e": 0.03402453829347259
+    }
+   },
+   {
+    "region": [
+     0.034482758620689655
+    ],
+    "projections": [
+     0.035009123314721044
+    ],
+    "supports": {
+     "phi": 0.035009131631135275,
+     "e": 0.03402454985513464
+    }
+   },
+   {
+    "region": [
+     0.03570930394755196
+    ],
+    "projections": [
+     0.03506948314361717
+    ],
+    "supports": {
+     "phi": 0.03506949179255303,
+     "e": 0.034024549705480245
+    }
+   }
+  ]
+ },
+ "stats": {
+  "search_s": 1.0,
+  "exact_s": 0.0,
+  "lean_s": {
+   "ComposeLink": 6.5,
+   "ComposeM0": 10.1,
+   "ComposeM1": 10.1,
+   "ComposeCert": 6.3
+  }
+ },
+ "source_hash": "3062eab79dcb0169d0d6bac30e23f2164fb128bd97ca460a7686854692e10d15",
+ "cut": [
+  [
+   "phi",
+   "w"
+  ],
+  [
+   "e",
+   "v"
+  ]
+ ],
+ "candidates": [
+  {
+   "cut": "phi,w | e,v",
+   "source": "scc",
+   "strong_cut": 0,
+   "weak_cut": 2,
+   "proposition2": true
+  },
+  {
+   "cut": "phi | w,e,v",
+   "source": "bipartition",
+   "strong_cut": 2,
+   "weak_cut": 0,
+   "proposition2": false
+  },
+  {
+   "cut": "phi,w,v | e",
+   "source": "bipartition",
+   "strong_cut": 2,
+   "weak_cut": 1,
+   "proposition2": false
+  },
+  {
+   "cut": "phi,w,e | v",
+   "source": "bipartition",
+   "strong_cut": 2,
+   "weak_cut": 1,
+   "proposition2": false
+  },
+  {
+   "cut": "phi,e,v | w",
+   "source": "bipartition",
+   "strong_cut": 2,
+   "weak_cut": 2,
+   "proposition2": false
+  }
+ ],
+ "interfaces": [
+  {
+   "sender": [
+    "e",
+    "v"
+   ],
+   "row": [
+    "0",
+    "0",
+    "16",
+    "8"
+   ],
+   "receivers": [
+    [
+     "phi",
+     "w"
+    ]
+   ]
+  }
+ ],
+ "admm": null
+}

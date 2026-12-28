@@ -1,0 +1,43 @@
+{
+ "model": "CartRingUncertain",
+ "certificates": [
+  {
+   "method": "lmi",
+   "theorem": "CartRingUncertain.Cert.certified",
+   "file": "Cert.lean",
+   "sidecar": "certified.json",
+   "bounds": {
+    "x1": "2461/7330",
+    "x2": "2461/7330",
+    "x3": "2461/7330",
+    "x4": "2461/7330"
+   },
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "source_hash": "2e8c4ed17bd1b8a1894c4b8686e5c9e738b54518dd1de8c7909f3396395539fa",
+   "time": "2026-11-07T22:30:11"
+  }
+ ],
+ "source_hash": "2e8c4ed17bd1b8a1894c4b8686e5c9e738b54518dd1de8c7909f3396395539fa",
+ "kept": {
+  "x1": {
+   "bound": "2461/7330",
+   "method": "lmi"
+  },
+  "x2": {
+   "bound": "2461/7330",
+   "method": "lmi"
+  },
+  "x3": {
+   "bound": "2461/7330",
+   "method": "lmi"
+  },
+  "x4": {
+   "bound": "2461/7330",
+   "method": "lmi"
+  }
+ }
+}

@@ -1,0 +1,50 @@
+{
+ "model": "CraneHoistSwing",
+ "certificates": [
+  {
+   "method": "sector",
+   "theorem": "CraneHoistSwing.SectorCert.certified",
+   "file": "SectorCert.lean",
+   "sidecar": "sector.json",
+   "bounds": {
+    "phi": "17537/500000",
+    "e": "3403/100000"
+   },
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "source_hash": "3062eab79dcb0169d0d6bac30e23f2164fb128bd97ca460a7686854692e10d15",
+   "time": "2026-11-07T22:51:53"
+  },
+  {
+   "method": "compose",
+   "theorem": "CraneHoistSwing.ComposeCert.certified",
+   "file": "ComposeCert.lean",
+   "sidecar": "compose.json",
+   "bounds": {
+    "phi": "17539/500000",
+    "e": "34033/1000000"
+   },
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "source_hash": "3062eab79dcb0169d0d6bac30e23f2164fb128bd97ca460a7686854692e10d15",
+   "time": "2026-11-07T22:59:18"
+  }
+ ],
+ "source_hash": "3062eab79dcb0169d0d6bac30e23f2164fb128bd97ca460a7686854692e10d15",
+ "kept": {
+  "phi": {
+   "bound": "17537/500000",
+   "method": "sector"
+  },
+  "e": {
+   "bound": "3403/100000",
+   "method": "sector"
+  }
+ }
+}

@@ -102,6 +102,10 @@ class Adjoint:
         if not self.spec.disturbances:
             return "no disturbance inputs to optimize"
         try:
+            e = explicit(self.model, self.spec, nominal_theta(self.model, self.spec))
+            if self.model.time in e.f.free_symbols | set().union(
+                    *(sp.sympify(g).free_symbols for g in e.g.values())):
+                return "the model reads `time` explicitly (time-varying)"
             self._compile(nominal_theta(self.model, self.spec))
         except (ValueError, TypeError, NotImplementedError, KeyError) as e:
             return f"cannot form an explicit ODE with derivatives: {e}"
